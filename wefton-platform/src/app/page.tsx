@@ -155,8 +155,8 @@ export default function HomePage() {
                 Be the first to see what&apos;s new
               </h2>
               <p className="text-sm md:text-base text-[var(--text-muted)] mb-8">
-                One email a month with new arrivals and stories from our Instagram and X. Nothing
-                more, and you can leave anytime.
+                One email a month with new arrivals and stories from our Instagram and X, and ₹100 off
+                your first order when you join. Nothing more, and you can leave anytime.
               </p>
               <div className="flex justify-center">
                 <NewsletterForm id="home-newsletter" onPage />

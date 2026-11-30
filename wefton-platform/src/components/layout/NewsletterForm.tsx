@@ -6,6 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { Loader2, CheckCircle } from 'lucide-react';
 import { emailSchema, type EmailFormData } from '@/lib/schemas';
 import { subscribeNewsletter } from '@/services/newsletterService';
+import { writePromptMemory } from '@/lib/signupPrompt';
 
 /** `id` keeps element ids unique when the form appears twice on a page (MRD-01). */
 export default function NewsletterForm({ id = 'newsletter', onPage = false }: { id?: string; onPage?: boolean } = {}) {
@@ -30,6 +31,8 @@ export default function NewsletterForm({ id = 'newsletter', onPage = false }: { 
     try {
       const result = await subscribeNewsletter(data.email);
 
+      // Joined (or already a member): the sign-up prompt never needs to show again.
+      writePromptMemory({ joined: true });
       if (result.success) {
         setSubmitStatus('success');
         setStatusMessage(result.message);

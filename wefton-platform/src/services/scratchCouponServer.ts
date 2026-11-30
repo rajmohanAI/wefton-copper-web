@@ -3,7 +3,7 @@
 // 1. issueRewardCoupon: a placed order earns one coupon, once. The coupon
 //    doc id is its code, and the order keeps a copy so the customer can
 //    see it again and cancelling the order can find it.
-// 2. redeemScratchCoupon: an order placed with a scratch coupon uses it up.
+// 2. redeemScratchCoupon: an order placed with a scratch (or welcome) coupon uses it up.
 // 3. invalidateRewardCoupon: cancelling the order that earned a coupon
 //    switches the coupon off.
 // 4. sendCouponExpiryReminders: once a day, a coupon with 5 days or less
@@ -17,6 +17,7 @@ import {
   couponDaysLeft,
   formatCouponDiscount,
   generateScratchCode,
+  isOneUseCoupon,
   SCRATCH_DISCOUNT_FLAT,
   SCRATCH_REMINDER_DAYS_BEFORE,
   scratchCouponDates,
@@ -87,7 +88,7 @@ export async function redeemScratchCoupon(db: Firestore, order: Pick<Order, 'ord
     const snap = await tx.get(ref);
     if (!snap.exists) return;
     const coupon = snap.data() as Coupon;
-    if (coupon.source !== 'scratch' || coupon.usedAt) return;
+    if (!isOneUseCoupon(coupon) || coupon.usedAt) return;
     const at = now.toISOString();
     tx.update(ref, { usedAt: at, usedByOrderId: order.orderId, updatedAt: at });
   });

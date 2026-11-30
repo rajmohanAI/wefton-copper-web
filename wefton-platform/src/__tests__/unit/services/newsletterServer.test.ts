@@ -37,6 +37,7 @@ const db = {
 } as never;
 
 const NOW = new Date('2026-12-01T05:00:00Z');
+const noGift = async () => null;
 const post = (id: string, day: number): SocialPost => ({
   source: day % 2 ? 'instagram' : 'x',
   id,
@@ -80,7 +81,7 @@ describe('helpers', () => {
 describe('joining and leaving', () => {
   it('adds a member once, welcomes them, and lets them come back after leaving', async () => {
     const send = vi.fn(async () => ({ sent: true }));
-    expect(await subscribe(db, ' New@Example.com', NOW, send)).toBe('subscribed');
+    expect(await subscribe(db, ' New@Example.com', NOW, send, null, noGift)).toBe('subscribed');
     expect(store.get('newsletter_subscribers/new@example.com')).toMatchObject({ email: 'new@example.com' });
     const welcome = (send.mock.calls[0] as unknown as [{ to: string; headers: Record<string, string>; html: string }])[0];
     expect(welcome.to).toBe('new@example.com');
@@ -98,10 +99,37 @@ describe('joining and leaving', () => {
 
   it('saves where a new member came from, when given', async () => {
     const send = vi.fn(async () => ({ sent: true }));
-    await subscribe(db, 'src@example.com', NOW, send, { utm_source: 'instagram', landingPage: '/' });
+    await subscribe(db, 'src@example.com', NOW, send, { utm_source: 'instagram', landingPage: '/' }, noGift);
     expect(store.get('newsletter_subscribers/src@example.com')).toMatchObject({ source: { utm_source: 'instagram', landingPage: '/' } });
-    await subscribe(db, 'nosrc@example.com', NOW, send);
+    await subscribe(db, 'nosrc@example.com', NOW, send, null, noGift);
     expect(store.get('newsletter_subscribers/nosrc@example.com')).not.toHaveProperty('source');
+  });
+});
+
+describe('first-order welcome gift (MRD-01)', () => {
+  const gift = { code: 'ABCDEFGHJKMNPQRS', label: '₹100', expiresAt: '2026-12-31T05:00:00Z' };
+
+  it('puts a new member\'s code in the welcome email', async () => {
+    const send = vi.fn(async () => ({ sent: true }));
+    const giftFor = vi.fn(async () => gift);
+    await subscribe(db, 'gift@example.com', NOW, send, null, giftFor);
+    expect(giftFor).toHaveBeenCalledWith(db, 'gift@example.com', NOW);
+    const welcome = (send.mock.calls[0] as unknown as [{ subject: string; html: string }])[0];
+    expect(welcome.html).toContain('ABCDEFGHJKMNPQRS');
+  });
+
+  it('gives no gift on rejoining, and still welcomes when the gift fails', async () => {
+    const send = vi.fn(async () => ({ sent: true }));
+    const giftFor = vi.fn(async () => {
+      throw new Error('down');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await subscribe(db, 'fail@example.com', NOW, send, null, giftFor)).toBe('subscribed');
+    expect(send).toHaveBeenCalledTimes(1);
+    await unsubscribe(db, 'fail@example.com', NOW);
+    await subscribe(db, 'fail@example.com', NOW, send, null, giftFor);
+    expect(giftFor).toHaveBeenCalledTimes(1);
+    expect(send).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -165,7 +165,7 @@ export function couponUseError(
   coupon: Pick<Coupon, 'startsAt' | 'expiresAt' | 'source' | 'usedAt'>,
   now = new Date()
 ): string | null {
-  if (coupon.source === 'scratch') {
+  if (isOneUseCoupon(coupon)) {
     if (coupon.usedAt) return 'This coupon has already been used';
     // Scratch coupons work as soon as they are issued, including ones issued
     // while they still waited 24 hours to start.
@@ -176,6 +176,28 @@ export function couponUseError(
 
 export function isScratchCoupon(coupon: Pick<Coupon, 'source'>): boolean {
   return coupon.source === 'scratch';
+}
+
+/** Scratch card and welcome coupons work once; coupons made in Offers don't run out. */
+export function isOneUseCoupon(coupon: Pick<Coupon, 'source'>): boolean {
+  return coupon.source === 'scratch' || coupon.source === 'welcome';
+}
+
+// ============================================================
+// Welcome coupons (MRD-01)
+// ============================================================
+// A new "Join our family" member who has never placed an order gets one
+// private code by email: a fixed ₹100 off, usable once, for 30 days.
+
+export const WELCOME_DISCOUNT_FLAT = 100;
+export const WELCOME_VALID_DAYS = 30;
+
+/** When a welcome coupon issued at `issuedAt` starts (straight away) and stops working. */
+export function welcomeCouponDates(issuedAt: Date): { startsAt: string; expiresAt: string } {
+  return {
+    startsAt: issuedAt.toISOString(),
+    expiresAt: new Date(issuedAt.getTime() + WELCOME_VALID_DAYS * DAY_MS).toISOString(),
+  };
 }
 
 /** "13 Nov, 9:50 am", in India time. */

@@ -24,6 +24,7 @@ import {
   couponWindow,
   formatCouponDiscount,
   isPublicCoupon,
+  isOneUseCoupon,
   isScratchCoupon,
   istDayEnd,
   SCRATCH_DISCOUNT_FLAT,
@@ -247,7 +248,7 @@ function CouponFormModal({ open, onClose, onSuccess, editingCoupon }: CouponForm
 /** Status shown in the table. */
 function couponBadge(coupon: Coupon): { label: string; variant: 'success' | 'error' | 'warning' } {
   if (coupon.invalidatedAt) return { label: 'Cancelled', variant: 'error' };
-  if (isScratchCoupon(coupon) && coupon.usedAt) return { label: 'Used', variant: 'warning' };
+  if (isOneUseCoupon(coupon) && coupon.usedAt) return { label: 'Used', variant: 'warning' };
   if (!coupon.active) return { label: 'Disabled', variant: 'error' };
   // Scratch coupons work as soon as they are issued, whatever start date they carry.
   const window = couponWindow(isScratchCoupon(coupon) ? { ...coupon, startsAt: null } : coupon);

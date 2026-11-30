@@ -2,6 +2,7 @@
 // Wefton Copper — "Join our family" emails (pure, no I/O)
 // ============================================================
 import { BRAND } from '@/config/brand';
+import { formatCouponEnd } from '@/lib/coupons';
 import { teaser, type SocialPost } from '@/lib/newsletter';
 import { COPPER, escapeHtml, layout, SITE, type EmailContent } from './orderEmails';
 
@@ -32,14 +33,28 @@ function postCard(post: SocialPost): string {
   </div>`;
 }
 
-/** Welcome note sent right after someone joins. */
-export function welcomeEmail(unsubscribeUrl: string): EmailContent {
+/** The first-order gift box in the welcome email (MRD-01). */
+function giftBlock(coupon: { code: string; label: string; expiresAt: string }): string {
+  const until = formatCouponEnd(coupon.expiresAt);
+  return `<div style="margin:22px 0;padding:18px;border:1px dashed ${COPPER};border-radius:6px;text-align:center;">
+    <p style="margin:0 0 6px;color:#444;font-size:14px;">A small welcome gift: ${escapeHtml(coupon.label)} off your first order</p>
+    <p style="margin:0 0 6px;font-size:20px;font-weight:700;letter-spacing:2px;color:#222;">${escapeHtml(coupon.code)}</p>
+    <p style="margin:0;color:#777;font-size:12px;">Enter it at checkout. It works once.${until ? ` ${escapeHtml(until)}.` : ''}</p>
+  </div>`;
+}
+
+/** Welcome note sent right after someone joins, with the first-order gift when they get one. */
+export function welcomeEmail(
+  unsubscribeUrl: string,
+  coupon: { code: string; label: string; expiresAt: string } | null = null,
+): EmailContent {
   return {
-    subject: 'Welcome to the Wefton Copper family',
+    subject: coupon ? `Welcome to the Wefton Copper family (and ${coupon.label} off your first order)` : 'Welcome to the Wefton Copper family',
     html: layout(
       `
       <h2 style="margin:0 0 6px;font-size:20px;">Welcome to the family!</h2>
       <p style="color:#444;">Thank you for joining us. Once a month we'll send you the best of what we've been sharing: stories, exciting offers, new arrivals and a little lifestyle inspiration.</p>
+      ${coupon ? giftBlock(coupon) : ''}
       <p style="text-align:center;margin:22px 0;">
         <a href="${SITE}/new-arrivals" style="display:inline-block;background:${COPPER};color:#ffffff;text-decoration:none;padding:12px 28px;border-radius:4px;font-weight:600;">See what's new</a>
       </p>

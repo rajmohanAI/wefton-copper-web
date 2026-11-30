@@ -287,8 +287,14 @@ export interface Coupon {
   updatedAt: string;
 
   // ── Scratch card coupons (issued after an order is placed) ──
-  /** 'scratch' for coupons earned on a scratch card; unset for coupons made in Offers. */
-  source?: 'scratch';
+  /**
+   * 'scratch' for coupons earned on a scratch card, 'welcome' for the
+   * first-order gift a new "Join our family" member gets (MRD-01); unset
+   * for coupons made in Offers. Both kinds work once.
+   */
+  source?: 'scratch' | 'welcome';
+  /** Welcome coupons: the member email it was sent to. */
+  issuedTo?: string;
   /** Order that earned it; cancelling that order switches the coupon off. */
   sourceOrderId?: string;
   /** Set when an order paid with it is placed; a scratch coupon works once. */

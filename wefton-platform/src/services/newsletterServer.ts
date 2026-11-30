@@ -10,6 +10,7 @@ import { SITE } from '@/lib/email/orderEmails';
 import { sendEmail, type OutgoingEmail } from '@/lib/email/sender';
 import { fetchLatestSocialPosts } from './socialPostsServer';
 import type { Attribution } from '@/lib/attribution';
+import { welcomeGiftFor, type WelcomeCoupon } from './welcomeCouponServer';
 
 const COL = 'newsletter_subscribers';
 const JOB_DOC = 'jobs/newsletter';
@@ -22,6 +23,8 @@ export interface Subscriber {
   unsubscribedAt?: string | null;
   /** Month ("2026-11") of the last monthly email this member got. */
   lastNewsletterMonth?: string;
+  /** First-order gift sent with the welcome email (MRD-01). */
+  welcomeCoupon?: WelcomeCoupon & { issuedAt: string };
   /** Where they came from when they first joined (MRD-01), if they allowed analytics cookies. */
   source?: Attribution;
 }
@@ -57,6 +60,7 @@ export async function subscribe(
   now = new Date(),
   send: Send = sendEmail,
   source: Attribution | null = null,
+  gift: (db: Firestore, email: string, now: Date) => Promise<WelcomeCoupon | null> = welcomeGiftFor,
 ): Promise<SubscribeResult> {
   const email = rawEmail.trim().toLowerCase();
   const ref = db.collection(COL).doc(email);
@@ -71,7 +75,16 @@ export async function subscribe(
     return 'subscribed' as const;
   });
   if (result !== 'already') {
-    const welcome = withUnsubscribe(email, welcomeEmail);
+    // Only a brand-new member can get the first-order gift (MRD-01); a gift
+    // failure never stops the welcome email.
+    const coupon =
+      result === 'subscribed'
+        ? await gift(db, email, now).catch((error: unknown) => {
+            console.error('[Newsletter] Welcome coupon failed:', error);
+            return null;
+          })
+        : null;
+    const welcome = withUnsubscribe(email, (url) => welcomeEmail(url, coupon));
     if (welcome) await send(welcome).catch((error) => console.error('[Newsletter] Welcome email failed:', error));
   }
   return result;

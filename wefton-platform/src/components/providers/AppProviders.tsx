@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { ThemeProvider } from 'next-themes';
 import { useAuthListener } from '@/hooks/useAuth';
 import AnalyticsRoot from '@/components/analytics/AnalyticsRoot';
+import SignupPrompt from '@/components/marketing/SignupPrompt';
 
 const CartDrawer = dynamic(() => import('@/components/cart/CartDrawer'), { ssr: false });
 const SearchOverlay = dynamic(() => import('@/components/search/SearchOverlay'), { ssr: false });
@@ -24,6 +25,7 @@ export default function AppProviders({ children }: { children: React.ReactNode }
     <ThemeProvider attribute="class" defaultTheme="light" enableSystem={false} disableTransitionOnChange>
       <AuthListenerWrapper>
         <AnalyticsRoot />
+        <SignupPrompt />
         {children}
         <CartDrawer />
         <SearchOverlay />
