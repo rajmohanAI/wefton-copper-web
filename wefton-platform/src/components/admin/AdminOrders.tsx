@@ -722,9 +722,9 @@ export default function AdminOrders() {
                             <button
                               type="button"
                               onClick={() => openSizeEdit(selectedOrder, idx)}
-                              className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--copper-light)]"
+                              className="inline-flex items-center gap-1 rounded border border-[var(--copper-main)] px-2 py-0.5 text-[11px] text-[var(--copper-light)] hover:bg-[var(--copper-main)] hover:text-white"
                             >
-                              <Repeat size={11} /> Change size
+                              <Repeat size={12} /> Change size
                             </button>
                           )}
                         </div>
