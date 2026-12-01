@@ -110,3 +110,73 @@ export function applyStockMoves(
   }
   return { updates, shortfalls };
 }
+
+// ── Changing an order line to another variant (WC-Issue-38) ──
+
+/** An order line moved to another size or colour of the same product. */
+export interface VariantChange {
+  /** The order's lines with the changed line updated. */
+  products: OrderItem[];
+  /** The order's new stockMoves when it holds stock; undefined when it does not. */
+  stockMoves?: StockMove[];
+  /** Puts the old variant back (direction +1) and takes the new one (-1); empty when the order holds no stock. */
+  putBack: StockMove[];
+  take: StockMove[];
+  /** "M → L" (or "Black M → Teal Blue L") for the order history. */
+  summary: string;
+}
+
+const variantLabel = (v: { size?: string; color?: string }) => [v.color, v.size].filter(Boolean).join(' ');
+
+/**
+ * Plans moving order line `lineIndex` to `variant` of the same product.
+ * The line keeps the price the customer paid. When the order has taken its
+ * items out of stock (and not given them back), the old variant's quantity
+ * goes back into stock and the new variant's is taken, and the order's record
+ * of what it took is updated, so a later cancellation puts back the right size.
+ */
+export function planVariantChange(
+  order: { products?: OrderItem[]; stockDeductedAt?: string; stockRestoredAt?: string; stockMoves?: StockMove[] },
+  lineIndex: number,
+  variant: ProductVariant
+): VariantChange {
+  const lines = order.products || [];
+  const line = lines[lineIndex];
+  if (!line) throw new Error('That order line no longer exists.');
+  if (line.variantId && line.variantId === variant.variantId) throw new Error('The line is already that size.');
+  const sameSize = norm(line.size) === norm(variant.size) && norm(line.color) === norm(variant.color);
+  if (!line.variantId && sameSize) throw new Error('The line is already that size.');
+
+  const changed: OrderItem = {
+    ...line,
+    variantId: variant.variantId || '',
+    size: variant.size || '',
+    color: variant.color || line.color || '',
+    sku: variant.sku || '',
+  };
+  const products = lines.map((l, i) => (i === lineIndex ? changed : l));
+  const fromColor = norm(line.color) !== norm(changed.color);
+  const summary = `Line ${lineIndex + 1} (${line.title}) changed ${fromColor ? variantLabel(line) || '-' : line.size || '-'} → ${fromColor ? variantLabel(changed) : changed.size || '-'}`;
+
+  const holdsStock = Boolean(order.stockDeductedAt) && !order.stockRestoredAt;
+  if (!holdsStock) return { products, putBack: [], take: [], summary };
+
+  const quantity = Number(line.quantity) || 0;
+  const moves = (order.stockMoves || []).map((m) => ({ ...m }));
+  // The move this line made: same product and variant (or size and colour) and quantity.
+  const at = moves.findIndex(
+    (m) =>
+      m.productId === line.productId &&
+      m.quantity === quantity &&
+      (line.variantId && m.variantId ? m.variantId === line.variantId : norm(m.size) === norm(line.size) && norm(m.color) === norm(line.color))
+  );
+  const oldMove: StockMove =
+    at >= 0
+      ? moves[at]
+      : { productId: line.productId, variantId: line.variantId || '', size: line.size || '', color: line.color || '', quantity };
+  const newMove: StockMove = { productId: line.productId, variantId: variant.variantId || '', size: changed.size || '', color: changed.color || '', quantity };
+  if (at >= 0) moves[at] = newMove;
+  else moves.push(newMove);
+  // Without a recorded move the old size was never taken, so only the new size is.
+  return { products, stockMoves: moves, putBack: at >= 0 ? [oldMove] : [], take: [newMove], summary };
+}
