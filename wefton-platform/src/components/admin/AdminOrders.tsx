@@ -13,6 +13,7 @@ import {
   Copy,
   FileText,
   Repeat,
+  Tag,
 } from 'lucide-react';
 import { getFirebaseAuth, getFirebaseDb } from '@/lib/firebase';
 import { OPEN_FOR_CHANGES, changeOrderItemVariant, getProductVariants, needsStockTaken, takeOrderStock, updateOrderStatus } from '@/services/orderService';
@@ -251,6 +252,52 @@ export default function AdminOrders() {
     }
   }, []);
 
+  // WC-Issue-39: shipping labels, four to an A4 sheet (From left, To right).
+  const [labelLoading, setLabelLoading] = useState<string | null>(null);
+  const [labelPick, setLabelPick] = useState<string[]>([]);
+  const toggleLabelPick = useCallback((docId: string) => {
+    setLabelPick((cur) => (cur.includes(docId) ? cur.filter((d) => d !== docId) : [...cur, docId]));
+  }, []);
+  const downloadLabels = useCallback(async (docIds: string[], key: string) => {
+    if (!docIds.length) return;
+    setLabelLoading(key);
+    try {
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again.');
+      const res = await fetch('/api/admin/orders/shipping-label', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ orderIds: docIds }),
+      });
+      if (!res.ok) {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(data.error || 'Shipping labels failed.');
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = res.headers.get('X-Label-Filename') || 'Shipping-Labels.pdf';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return true;
+    } catch (err) {
+      console.error('Failed to generate shipping labels:', err);
+      alert(err instanceof Error ? err.message : 'Failed to generate the shipping labels.');
+      return false;
+    } finally {
+      setLabelLoading(null);
+    }
+  }, []);
+  const handleDownloadLabel = useCallback(
+    (order: Order & { _docId?: string }) => downloadLabels([order._docId || order.orderId], order._docId || order.orderId),
+    [downloadLabels]
+  );
+  const handlePrintPicked = useCallback(async () => {
+    if (await downloadLabels(labelPick, 'picked')) setLabelPick([]);
+  }, [downloadLabels, labelPick]);
+
   // Orders placed before stock tracking: take their items out of stock once.
   const [stockLoading, setStockLoading] = useState<string | null>(null);
   const handleTakeStock = useCallback(async (order: Order & { _docId?: string }) => {
@@ -434,6 +481,29 @@ export default function AdminOrders() {
                 </div>
               ) : (
                 <>
+                  {/* Shipping labels for the ticked orders (WC-Issue-39) */}
+                  <div className="flex flex-wrap items-center gap-3 px-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!labelPick.length}
+                      loading={labelLoading === 'picked'}
+                      onClick={handlePrintPicked}
+                    >
+                      <Tag size={14} /> Print shipping labels{labelPick.length ? ` (${labelPick.length})` : ''}
+                    </Button>
+                    <span className="text-xs text-[var(--text-muted)]">
+                      {labelPick.length
+                        ? `${Math.ceil(labelPick.length / 4)} A4 sheet${labelPick.length > 4 ? 's' : ''}, 4 labels per sheet`
+                        : 'Tick orders to print their labels, 4 per A4 sheet'}
+                    </span>
+                    {labelPick.length > 0 && (
+                      <button type="button" onClick={() => setLabelPick([])} className="text-xs text-[var(--text-muted)] underline hover:text-[var(--text-light)]">
+                        Clear
+                      </button>
+                    )}
+                  </div>
+
                   {/* Table header */}
                   <div className={`hidden lg:grid ${ORDER_GRID} gap-3 px-5 py-2 text-[10px] font-medium text-[var(--text-muted)] uppercase tracking-wider`}>
                     <div>Order ID</div>
@@ -456,9 +526,16 @@ export default function AdminOrders() {
                       <div key={order.orderId} className="glass-card p-5">
                         {/* Desktop layout */}
                         <div className={`hidden lg:grid ${ORDER_GRID} gap-3 items-center`}>
-                          <div>
-                            <p className="text-xs font-medium text-[var(--text-light)] truncate" title={order.orderId}>{order.orderId}</p>
-                          </div>
+                          <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={labelPick.includes(docId)}
+                              onChange={() => toggleLabelPick(docId)}
+                              aria-label={`Select ${order.orderId} for shipping labels`}
+                              className="w-3.5 h-3.5 shrink-0 accent-[var(--copper-main)]"
+                            />
+                            <span className="text-xs font-medium text-[var(--text-light)] truncate" title={order.orderId}>{order.orderId}</span>
+                          </label>
                           <div>
                             <p className="text-xs text-[var(--text-muted)]">{formatDate(order.placedAt || order.createdAt)}</p>
                           </div>
@@ -528,7 +605,16 @@ export default function AdminOrders() {
                         {/* Mobile layout */}
                         <div className="lg:hidden space-y-3">
                           <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-[var(--text-light)]">{order.orderId}</p>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="checkbox"
+                                checked={labelPick.includes(docId)}
+                                onChange={() => toggleLabelPick(docId)}
+                                aria-label={`Select ${order.orderId} for shipping labels`}
+                                className="w-4 h-4 accent-[var(--copper-main)]"
+                              />
+                              <span className="text-sm font-medium text-[var(--text-light)]">{order.orderId}</span>
+                            </label>
                             <button
                               onClick={() => setSelectedOrder(order)}
                               className="p-1.5 rounded hover:bg-[var(--wc-canvas)] text-[var(--text-muted)] hover:text-[var(--text-light)]"
@@ -852,6 +938,22 @@ export default function AdminOrders() {
                   ) : (
                     <p className="text-xs text-[var(--text-muted)]">Available once the payment is verified.</p>
                   )}
+                </div>
+
+                {/* Shipping label (WC-Issue-39) */}
+                <div className="space-y-2 pt-4 border-t border-[var(--border-subtle)]">
+                  <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Shipping label</p>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      loading={labelLoading === ((selectedOrder as Order & { _docId?: string })._docId || selectedOrder.orderId)}
+                      onClick={() => handleDownloadLabel(selectedOrder as Order & { _docId?: string })}
+                    >
+                      <Tag size={14} /> Download shipping label
+                    </Button>
+                    <span className="text-xs text-[var(--text-muted)]">Prints in the first of 4 slots on an A4 sheet. To fill a sheet, tick up to 4 orders in the list.</span>
+                  </div>
                 </div>
 
                 {/* Action Buttons for pending payments */}
