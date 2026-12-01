@@ -186,11 +186,25 @@ export function isOneUseCoupon(coupon: Pick<Coupon, 'source'>): boolean {
 // ============================================================
 // Welcome coupons (MRD-01)
 // ============================================================
-// A new "Join our family" member who has never placed an order gets one
-// private code by email: the ₹99 new-customer offer, usable once, for 30 days.
+// Every new "Join our family" member gets one private "member code" by
+// email: ₹100 off, usable once within 30 days, on an order of ₹1,500 or
+// more. It is an extra discount: it works on top of one regular coupon
+// (Offers, the new-customer offer or a scratch card coupon).
 
-export const WELCOME_DISCOUNT_FLAT = 99;
+export const WELCOME_DISCOUNT_FLAT = 100;
 export const WELCOME_VALID_DAYS = 30;
+/** A member code works only when the items add up to at least this (before discounts). */
+export const MEMBER_MIN_SUBTOTAL = 1500;
+
+/** A member code goes in its own slot and stacks with a regular coupon. */
+export function isMemberCoupon(coupon: Pick<Coupon, 'source'>): boolean {
+  return coupon.source === 'welcome';
+}
+
+/** Rupees still needed before a member code applies; 0 when it already does. */
+export function memberCodeShortfall(subtotal: number): number {
+  return Math.max(0, MEMBER_MIN_SUBTOTAL - subtotal);
+}
 
 /** When a welcome coupon issued at `issuedAt` starts (straight away) and stops working. */
 export function welcomeCouponDates(issuedAt: Date): { startsAt: string; expiresAt: string } {

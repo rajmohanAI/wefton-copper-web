@@ -10,7 +10,7 @@
 import { FieldValue, type DocumentReference, type Firestore } from 'firebase-admin/firestore';
 import { getAdminDb } from '@/lib/firebaseAdmin';
 import { computeOrderTotals } from '@/lib/orderPricing';
-import { couponUseError } from '@/lib/coupons';
+import { couponUseError, isMemberCoupon } from '@/lib/coupons';
 import {
   RAZORPAY_CURRENCY,
   createRazorpayClient,
@@ -78,7 +78,8 @@ function catalogPrice(product: Product, line: OrderItem): number {
 
 async function couponDiscount(
   db: Firestore,
-  code: string | undefined
+  code: string | undefined,
+  slot: 'coupon' | 'member' = 'coupon'
 ): Promise<{ percent: number; flat: number }> {
   const none = { percent: 0, flat: 0 };
   if (!code) return none;
@@ -91,6 +92,8 @@ async function couponDiscount(
   if (snap.empty) return none;
   const coupon = snap.docs[0].data() as Coupon;
   if (couponUseError(coupon)) return none;
+  // A member code only counts in its own slot, and a regular coupon only in its.
+  if (isMemberCoupon(coupon) !== (slot === 'member')) return none;
   return { percent: coupon.discount || 0, flat: coupon.discountFlat || 0 };
 }
 
@@ -112,7 +115,8 @@ export async function computeTrustedTotal(db: Firestore, order: Order): Promise<
     })
   );
   const { percent, flat } = await couponDiscount(db, order.couponCode);
-  return computeOrderTotals(lines, percent, flat).total;
+  const member = await couponDiscount(db, order.memberCouponCode, 'member');
+  return computeOrderTotals(lines, percent, flat, member.flat).total;
 }
 
 export async function prepareRazorpayOrder(

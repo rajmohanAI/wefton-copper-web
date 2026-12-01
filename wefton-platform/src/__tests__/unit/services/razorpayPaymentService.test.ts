@@ -149,6 +149,27 @@ describe('prepareRazorpayOrder', () => {
     expect(ordersCreate).toHaveBeenCalledWith(expect.objectContaining({ amount: 170000 }));
   });
 
+  it('adds a member code on top of the coupon (MRD-01)', async () => {
+    const lines = [
+      { price: 800, quantity: 1 },
+      { price: 500, quantity: 2 },
+    ];
+    seed({ memberCouponCode: 'MEMBERCODE', total: computeOrderTotals(lines, 10, 0, 100).total }); // 1800 - 180 - 100
+    store.coupons.m1 = { code: 'MEMBERCODE', discount: 0, discountFlat: 100, active: true, expiresAt: null, source: 'welcome' };
+    await prepareRazorpayOrder(UID, ORDER_ID);
+    expect(ordersCreate).toHaveBeenCalledWith(expect.objectContaining({ amount: 152000 }));
+  });
+
+  it('does not count a member code used as the regular coupon, or a used one', async () => {
+    seed({ couponCode: 'MEMBERCODE', total: 1700 });
+    store.coupons.m1 = { code: 'MEMBERCODE', discount: 0, discountFlat: 100, active: true, expiresAt: null, source: 'welcome' };
+    await expectPaymentError(prepareRazorpayOrder(UID, ORDER_ID), 409);
+
+    seed({ memberCouponCode: 'MEMBERCODE', total: 1520 });
+    store.coupons.m1 = { code: 'MEMBERCODE', discount: 0, discountFlat: 100, active: true, expiresAt: null, source: 'welcome', usedAt: '2026-11-01T00:00:00Z' };
+    await expectPaymentError(prepareRazorpayOrder(UID, ORDER_ID), 409);
+  });
+
   it('ignores a coupon that has not started when re-pricing', async () => {
     seed();
     store.coupons.c1.startsAt = '2999-01-01T00:00:00Z';

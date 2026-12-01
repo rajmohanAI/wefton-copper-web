@@ -12,7 +12,7 @@ import { useAuthModalStore } from '@/store/authModalStore';
 import { formatPrice } from '@/lib/utils';
 import Button from '@/components/ui/Button';
 import { FREE_SHIPPING_THRESHOLD, PRICES_INCLUDE_GST } from '@/config/brand';
-import { formatCouponDiscount } from '@/lib/coupons';
+import { formatCouponDiscount, memberCodeShortfall } from '@/lib/coupons';
 import AvailableCoupons from '@/components/checkout/AvailableCoupons';
 
 export default function CartDrawer() {
@@ -33,6 +33,11 @@ export default function CartDrawer() {
     couponError,
     applyCoupon,
     removeCoupon,
+    memberCode,
+    memberFlat,
+    memberError,
+    removeMemberCode,
+    getMemberDiscount,
   } = useCartStore();
 
   const { user } = useAuth();
@@ -61,6 +66,7 @@ export default function CartDrawer() {
       setCouponLoading(true);
       await applyCoupon(input.value.trim());
       setCouponLoading(false);
+      input.value = '';
     }
   };
 
@@ -265,8 +271,8 @@ export default function CartDrawer() {
             {/* Footer */}
             {items.length > 0 && (
               <div className="px-6 py-5 border-t border-[var(--border-subtle)] space-y-4">
-                {/* Coupon */}
-                {!couponCode ? (
+                {/* Coupon, plus an optional member code on top (MRD-01) */}
+                {(!couponCode || !memberCode) && (
                   <div>
                     <form className="flex gap-2" onSubmit={handleApplyCoupon}>
                       <div className="relative flex-1">
@@ -276,7 +282,8 @@ export default function CartDrawer() {
                         />
                         <input
                           name="coupon"
-                          placeholder="Coupon code"
+                          placeholder={couponCode ? 'Member code' : 'Coupon or member code'}
+                          aria-label={couponCode ? 'Member code' : 'Coupon or member code'}
                           className="w-full h-9 pl-8 pr-3 bg-white/5 border border-white/10 rounded text-xs text-[var(--text-light)] placeholder:text-[var(--text-faint)] focus:outline-none focus:border-[var(--copper-main)]"
                         />
                       </div>
@@ -289,11 +296,12 @@ export default function CartDrawer() {
                       </button>
                     </form>
                     {/* Inline coupon error */}
-                    {couponError && (
-                      <p className="text-[11px] text-red-400 mt-1.5">{couponError}</p>
+                    {(couponError || memberError) && (
+                      <p className="text-[11px] text-red-400 mt-1.5">{couponError || memberError}</p>
                     )}
                   </div>
-                ) : (
+                )}
+                {couponCode && (
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-emerald-400 flex items-center gap-1">
                       <Tag size={12} /> {couponCode} — {formatCouponDiscount({ discount, discountFlat })} off
@@ -306,6 +314,23 @@ export default function CartDrawer() {
                     </button>
                   </div>
                 )}
+                {memberCode && (
+                  <div className="text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-emerald-400 flex items-center gap-1">
+                        <Tag size={12} /> Member code — ₹{memberFlat} extra off
+                      </span>
+                      <button onClick={removeMemberCode} className="text-[var(--text-muted)] hover:text-red-400">
+                        Remove
+                      </button>
+                    </div>
+                    {memberCodeShortfall(subtotal) > 0 && (
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        Works on orders of ₹1,500 and above. Add {formatPrice(memberCodeShortfall(subtotal))} more to use it.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <AvailableCoupons />
 
@@ -315,10 +340,16 @@ export default function CartDrawer() {
                     <span>Subtotal</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
-                  {getDiscountAmount() > 0 && (
+                  {getDiscountAmount() - getMemberDiscount() > 0 && (
                     <div className="flex justify-between text-emerald-400">
                       <span>Discount ({formatCouponDiscount({ discount, discountFlat })})</span>
-                      <span>-{formatPrice(getDiscountAmount())}</span>
+                      <span>-{formatPrice(getDiscountAmount() - getMemberDiscount())}</span>
+                    </div>
+                  )}
+                  {getMemberDiscount() > 0 && (
+                    <div className="flex justify-between text-emerald-400">
+                      <span>Member code</span>
+                      <span>-{formatPrice(getMemberDiscount())}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-[var(--text-muted)]">

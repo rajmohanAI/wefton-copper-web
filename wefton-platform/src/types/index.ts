@@ -143,6 +143,9 @@ export interface Order {
   paymentReference?: string;
   paymentScreenshot?: string;
   couponCode?: string;
+  /** Member code used on top of the coupon (MRD-01), and its rupees. */
+  memberCouponCode?: string;
+  memberDiscount?: number;
   /** Set server-side when a Razorpay order is created for this order. */
   razorpayOrderId?: string;
   /** Set server-side once the Razorpay payment signature is verified. */

@@ -4,13 +4,15 @@
 // is checked here with the Admin SDK.
 // ============================================================
 import type { Firestore } from 'firebase-admin/firestore';
-import { couponUseError } from '@/lib/coupons';
+import { couponUseError, isMemberCoupon } from '@/lib/coupons';
 import type { Coupon } from '@/types';
 
 export interface CouponCheck {
   valid: boolean;
   discount?: number;
   discountFlat?: number;
+  /** A member code (MRD-01): goes in its own slot, on top of a regular coupon. */
+  member?: boolean;
   error?: string;
 }
 
@@ -28,7 +30,14 @@ export async function checkCouponCode(db: Firestore, code: string): Promise<Coup
   if (snap.empty) return { valid: false, error: 'Invalid coupon code' };
 
   const coupon = snap.docs[0].data() as Coupon;
+  const member = isMemberCoupon(coupon) ? { member: true } : {};
   const windowError = couponUseError(coupon);
-  if (windowError) return { valid: false, error: windowError };
-  return { valid: true, discount: coupon.discount || 0, discountFlat: coupon.discountFlat || 0 };
+  // Flag member codes even when they can't be used, so the cart keeps the regular coupon.
+  if (windowError) return { valid: false, error: windowError, ...member };
+  return {
+    valid: true,
+    discount: coupon.discount || 0,
+    discountFlat: coupon.discountFlat || 0,
+    ...member,
+  };
 }

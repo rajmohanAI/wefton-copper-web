@@ -16,6 +16,10 @@ interface CartStore {
   /** Fixed rupees off from the coupon; 0 when it is a percentage. */
   discountFlat: number;
   couponError: string;
+  /** Member code (MRD-01): an extra ₹ off on top of the coupon, at ₹1,500 and above. */
+  memberCode: string;
+  memberFlat: number;
+  memberError: string;
 
   // Actions
   addItem: (item: CartItem) => void;
@@ -27,6 +31,9 @@ interface CartStore {
   closeCart: () => void;
   applyCoupon: (code: string) => Promise<void>;
   removeCoupon: () => void;
+  removeMemberCode: () => void;
+  /** The member code's part of the discount right now (0 below ₹1,500). */
+  getMemberDiscount: () => number;
   /** Re-checks the applied coupon; drops it if it is no longer valid. */
   revalidateCoupon: () => Promise<void>;
   getDiscountAmount: () => number;
@@ -39,6 +46,12 @@ interface CartStore {
   getTotal: () => number;
 }
 
+type PricingState = Pick<CartStore, 'items' | 'discount' | 'discountFlat' | 'memberFlat'>;
+
+function totals(s: PricingState) {
+  return computeOrderTotals(s.items, s.discount, s.discountFlat, s.memberFlat);
+}
+
 export const useCartStore = create<CartStore>()(
   persist(
     (set, get) => ({
@@ -48,6 +61,9 @@ export const useCartStore = create<CartStore>()(
       discount: 0,
       discountFlat: 0,
       couponError: '',
+      memberCode: '',
+      memberFlat: 0,
+      memberError: '',
 
       addItem: (newItem) => {
         set((state) => {
@@ -97,15 +113,22 @@ export const useCartStore = create<CartStore>()(
         }));
       },
 
-      clearCart: () => set({ items: [], couponCode: '', discount: 0, discountFlat: 0, couponError: '' }),
+      clearCart: () =>
+        set({ items: [], couponCode: '', discount: 0, discountFlat: 0, couponError: '', memberCode: '', memberFlat: 0, memberError: '' }),
 
       toggleCart: () => set((state) => ({ isOpen: !state.isOpen })),
       openCart: () => set({ isOpen: true }),
       closeCart: () => set({ isOpen: false }),
 
       applyCoupon: async (code: string) => {
-        set({ couponError: '' });
+        set({ couponError: '', memberError: '' });
         const result = await validateCoupon(code);
+        // A member code fills its own slot and keeps the regular coupon.
+        if (result.member) {
+          if (result.valid) set({ memberCode: code.trim().toUpperCase(), memberFlat: result.discountFlat ?? 0, memberError: '' });
+          else set({ memberCode: '', memberFlat: 0, memberError: result.error || 'Invalid or expired code' });
+          return;
+        }
         if (result.valid) {
           set({
             couponCode: code.trim().toUpperCase(),
@@ -119,28 +142,41 @@ export const useCartStore = create<CartStore>()(
       },
 
       removeCoupon: () => set({ couponCode: '', discount: 0, discountFlat: 0, couponError: '' }),
+      removeMemberCode: () => set({ memberCode: '', memberFlat: 0, memberError: '' }),
 
       revalidateCoupon: async () => {
-        const code = get().couponCode;
-        if (code) await get().applyCoupon(code);
+        const { couponCode, memberCode } = get();
+        if (couponCode) await get().applyCoupon(couponCode);
+        if (memberCode) {
+          const result = await validateCoupon(memberCode);
+          if (!result.valid || !result.member) set({ memberCode: '', memberFlat: 0, memberError: result.error || 'Invalid or expired code' });
+        }
       },
 
-      getDiscountAmount: () => computeOrderTotals(get().items, get().discount, get().discountFlat).discountAmount,
+      getDiscountAmount: () => totals(get()).discountAmount,
+      getMemberDiscount: () => totals(get()).memberDiscount,
 
       getItemCount: () => get().items.reduce((sum, i) => sum + i.quantity, 0),
 
       getSubtotal: () =>
         get().items.reduce((sum, i) => sum + i.price * i.quantity, 0),
 
-      getShipping: () => computeOrderTotals(get().items, get().discount, get().discountFlat).shipping,
+      getShipping: () => totals(get()).shipping,
 
-      getTax: () => computeOrderTotals(get().items, get().discount, get().discountFlat).taxes,
+      getTax: () => totals(get()).taxes,
 
-      getTotal: () => computeOrderTotals(get().items, get().discount, get().discountFlat).total,
+      getTotal: () => totals(get()).total,
     }),
     {
       name: 'wefton-cart',
-      partialize: (state) => ({ items: state.items, couponCode: state.couponCode, discount: state.discount, discountFlat: state.discountFlat }),
+      partialize: (state) => ({
+        items: state.items,
+        couponCode: state.couponCode,
+        discount: state.discount,
+        discountFlat: state.discountFlat,
+        memberCode: state.memberCode,
+        memberFlat: state.memberFlat,
+      }),
     }
   )
 );

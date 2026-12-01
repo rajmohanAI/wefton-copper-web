@@ -5,12 +5,12 @@ import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import NewsletterForm from '@/components/layout/NewsletterForm';
 import { useConsent } from '@/hooks/useConsent';
-import { WELCOME_DISCOUNT_FLAT, WELCOME_VALID_DAYS } from '@/lib/coupons';
+import { MEMBER_MIN_SUBTOTAL, WELCOME_DISCOUNT_FLAT, WELCOME_VALID_DAYS } from '@/lib/coupons';
 import { PROMPT_DELAY_SECONDS, readPromptMemory, shouldShowPrompt, writePromptMemory } from '@/lib/signupPrompt';
 
 /**
- * A gentle, once-a-month invitation to "Join our family" with a first-order
- * gift (MRD-01). It waits for the cookie answer, appears after a short
+ * A gentle, once-a-month invitation to "Join our family" with a ₹100
+ * member code (MRD-01). It waits for the cookie answer, appears after a short
  * while, never covers checkout, and closes with one tap or Escape.
  */
 export default function SignupPrompt() {
@@ -65,14 +65,14 @@ export default function SignupPrompt() {
         Join our family
       </h2>
       <p className="mt-1 text-sm text-[var(--text-muted)] leading-relaxed">
-        Get ₹{WELCOME_DISCOUNT_FLAT} off your first order, and one email a month with new arrivals and stories. You can
-        leave anytime.
+        Get a ₹{WELCOME_DISCOUNT_FLAT} member code, extra off any order of ₹{MEMBER_MIN_SUBTOTAL.toLocaleString('en-IN')} and
+        above, even with other offers. Plus one email a month with new arrivals and stories. Leave anytime.
       </p>
       <div className="mt-3">
         <NewsletterForm id="prompt-newsletter" onPage />
       </div>
       <p className="mt-2 text-[11px] text-[var(--text-faint)]">
-        Your code comes by email. For new members who haven&apos;t ordered yet; works once, within {WELCOME_VALID_DAYS} days.
+        Your code comes by email. It works once, within {WELCOME_VALID_DAYS} days.
       </p>
       <button
         type="button"

@@ -192,6 +192,12 @@ export async function markOrderPlaced(db: Firestore, ref: DocumentReference, now
   await redeemScratchCoupon(db, order, now).catch((error) =>
     console.error(`[Coupons] Marking ${order.couponCode} used by ${order.orderId} failed:`, error)
   );
+  // The member code (MRD-01) works once too.
+  if (order.memberCouponCode) {
+    await redeemScratchCoupon(db, { orderId: order.orderId, couponCode: order.memberCouponCode }, now).catch((error) =>
+      console.error(`[Coupons] Marking ${order.memberCouponCode} used by ${order.orderId} failed:`, error)
+    );
+  }
   return { ...order, ...updates, ...stockFields, statusHistory: [...(order.statusHistory || []), event] };
 }
 

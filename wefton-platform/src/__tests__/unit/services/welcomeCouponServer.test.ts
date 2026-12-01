@@ -1,11 +1,11 @@
 // ============================================================
-// Wefton Copper — First-order ₹99 welcome gift (MRD-01)
+// Wefton Copper — ₹100 member code for new members (MRD-01)
 // ============================================================
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('firebase-admin/firestore', () => ({ FieldValue: { serverTimestamp: () => 'SERVER_TS' } }));
 
-import { hasPlacedOrder, issueWelcomeCoupon, welcomeGiftFor } from '@/services/welcomeCouponServer';
+import { issueWelcomeCoupon, welcomeGiftFor } from '@/services/welcomeCouponServer';
 import { redeemScratchCoupon } from '@/services/scratchCouponServer';
 import { checkCouponCode } from '@/services/couponServer';
 import { couponUseError, isOneUseCoupon, WELCOME_DISCOUNT_FLAT, WELCOME_VALID_DAYS } from '@/lib/coupons';
@@ -70,9 +70,9 @@ beforeEach(() => {
 });
 
 describe('issueWelcomeCoupon', () => {
-  it('creates one private ₹99 coupon, valid for 30 days, and keeps a copy on the member', async () => {
+  it('creates one private ₹100 member code, valid for 30 days, and keeps a copy on the member', async () => {
     const gift = (await issueWelcomeCoupon(db, member, NOW, random))!;
-    expect(gift.label).toBe('₹99');
+    expect(gift.label).toBe('₹100');
     expect(gift.code).toMatch(/^[A-Z2-9]{16}$/);
     expect(store.get(`coupons/${gift.code}`)).toMatchObject({
       discount: 0,
@@ -99,16 +99,9 @@ describe('issueWelcomeCoupon', () => {
   });
 });
 
-describe('welcomeGiftFor (first order only)', () => {
-  it('skips someone who has already placed an order', async () => {
+describe('welcomeGiftFor', () => {
+  it('gives every new member a code, including customers who ordered before', async () => {
     store.set('orders/o1', { customerEmail: member, placedAt: '2026-11-01T00:00:00Z' });
-    expect(await hasPlacedOrder(db, member)).toBe(true);
-    expect(await welcomeGiftFor(db, member, NOW)).toBeNull();
-  });
-
-  it('ignores an order that was started but never placed', async () => {
-    store.set('orders/o1', { customerEmail: member });
-    expect(await hasPlacedOrder(db, member)).toBe(false);
     expect(await welcomeGiftFor(db, member, NOW)).not.toBeNull();
   });
 });
@@ -116,10 +109,10 @@ describe('welcomeGiftFor (first order only)', () => {
 describe('using a welcome coupon', () => {
   it('works at checkout once, then is used up', async () => {
     const gift = (await issueWelcomeCoupon(db, member, NOW, random))!;
-    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: true, discount: 0, discountFlat: 99 });
+    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: true, discount: 0, discountFlat: 100, member: true });
     await redeemScratchCoupon(db, { orderId: 'WC-1', couponCode: gift.code }, NOW);
     expect(store.get(`coupons/${gift.code}`)).toMatchObject({ usedByOrderId: 'WC-1' });
-    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: false, error: 'This coupon has already been used' });
+    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: false, error: 'This coupon has already been used', member: true });
   });
 
   it('expires after 30 days, and Offers coupons stay reusable', () => {
@@ -135,7 +128,8 @@ describe('using a welcome coupon', () => {
 describe('welcome email', () => {
   it('shows the code and its end date only when there is a gift', () => {
     const withGift = welcomeEmail('https://x/unsub', { code: 'ABCDEFGHJKMNPQRS', label: '₹100', expiresAt: '2026-12-31T05:00:00Z' });
-    expect(withGift.subject).toContain('₹100 off your first order');
+    expect(withGift.subject).toContain('your ₹100 member code');
+    expect(withGift.html).toContain('₹1,500 or more, on top of any other offer');
     expect(withGift.html).toContain('ABCDEFGHJKMNPQRS');
     expect(withGift.html).toContain('Valid till 31 Dec');
     const plain = welcomeEmail('https://x/unsub');

@@ -24,6 +24,8 @@ export interface CouponValidationResult {
   valid: boolean;
   discount?: number;
   discountFlat?: number;
+  /** A member code (MRD-01): stacks on top of a regular coupon. */
+  member?: boolean;
   error?: string;
 }
 

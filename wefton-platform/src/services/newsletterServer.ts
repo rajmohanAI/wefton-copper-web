@@ -75,7 +75,7 @@ export async function subscribe(
     return 'subscribed' as const;
   });
   if (result !== 'already') {
-    // Only a brand-new member can get the first-order gift (MRD-01); a gift
+    // Only a brand-new member gets the ₹100 member code (MRD-01); a gift
     // failure never stops the welcome email.
     const coupon =
       result === 'subscribed'

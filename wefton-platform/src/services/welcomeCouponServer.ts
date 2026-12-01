@@ -1,7 +1,8 @@
 // ============================================================
-// Wefton Copper — First-order welcome gift (MRD-01, server only)
-// A new "Join our family" member who has never placed an order gets one
-// private ₹99 coupon by email, usable once within 30 days. The coupon doc
+// Wefton Copper — Member code welcome gift (MRD-01, server only)
+// Every new "Join our family" member gets one private ₹100 "member code"
+// by email, usable once within 30 days on an order of ₹1,500 or more, on
+// top of any regular coupon (rules in lib/coupons). The coupon doc
 // id is its code (like scratch card coupons), and the member keeps a copy
 // so joining twice never issues a second one.
 // ============================================================
@@ -11,18 +12,12 @@ import { formatCouponDiscount, generateScratchCode, WELCOME_DISCOUNT_FLAT, welco
 
 export interface WelcomeCoupon {
   code: string;
-  /** "₹99" */
+  /** "₹100" */
   label: string;
   expiresAt: string;
 }
 
 const MEMBERS = 'newsletter_subscribers';
-
-/** True when this email has a placed order with us (so it isn't a first order). */
-export async function hasPlacedOrder(db: Firestore, email: string): Promise<boolean> {
-  const snap = await db.collection('orders').where('customerEmail', '==', email).limit(20).get();
-  return snap.docs.some((d) => !!d.get('placedAt'));
-}
 
 /**
  * Gives a member their welcome coupon, or returns the one they already
@@ -69,8 +64,7 @@ export async function issueWelcomeCoupon(
   });
 }
 
-/** The welcome gift for a brand-new member, or null if they have ordered before. */
+/** The member code for a brand-new member (customers who ordered before get one too). */
 export async function welcomeGiftFor(db: Firestore, email: string, now = new Date()): Promise<WelcomeCoupon | null> {
-  if (await hasPlacedOrder(db, email)) return null;
   return issueWelcomeCoupon(db, email, now);
 }

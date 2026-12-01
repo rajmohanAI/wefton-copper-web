@@ -82,6 +82,10 @@ export default function CheckoutClient() {
     couponError,
     revalidateCoupon,
     clearCart,
+    memberCode,
+    memberFlat,
+    memberError,
+    getMemberDiscount,
   } = useCartStore();
   const { user } = useAuth();
   const [step, setStep] = useState<Step>('address');
@@ -201,7 +205,8 @@ export default function CheckoutClient() {
         discount,
         couponCode,
         confirmedAddress.email || user?.email || '',
-        discountFlat
+        discountFlat,
+        memberCode ? { code: memberCode, flat: memberFlat } : null
       );
       setOrderId(order.orderId);
       setOrderTotal(order.total);
@@ -1213,13 +1218,23 @@ export default function CheckoutClient() {
                   <span>Subtotal</span>
                   <span>{formatPrice(getSubtotal())}</span>
                 </div>
-                {getDiscountAmount() > 0 && (
+                {getDiscountAmount() - getMemberDiscount() > 0 && (
                   <div className="flex justify-between text-emerald-400">
                     <span>Discount{couponCode ? ` (${couponCode})` : ''}</span>
-                    <span>-{formatPrice(getDiscountAmount())}</span>
+                    <span>-{formatPrice(getDiscountAmount() - getMemberDiscount())}</span>
                   </div>
                 )}
+                {getMemberDiscount() > 0 && (
+                  <div className="flex justify-between text-emerald-400">
+                    <span>Member code</span>
+                    <span>-{formatPrice(getMemberDiscount())}</span>
+                  </div>
+                )}
+                {memberCode && getMemberDiscount() === 0 && (
+                  <p className="text-[var(--text-muted)]">Your member code works on orders of ₹1,500 and above.</p>
+                )}
                 {couponError && <p className="text-red-400">{couponError}. The discount was removed.</p>}
+                {memberError && <p className="text-red-400">{memberError}. The member code was removed.</p>}
                 <div className="flex justify-between text-[var(--text-muted)]">
                   <span>Shipping</span>
                   <span>

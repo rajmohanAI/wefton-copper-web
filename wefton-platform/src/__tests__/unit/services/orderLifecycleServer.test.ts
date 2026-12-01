@@ -221,6 +221,15 @@ describe('runDailyOrderChecks', () => {
     expect(store.get('coupons/ABCDEFGHJKMNPQRS')).toMatchObject({ usedAt: NOW.toISOString(), usedByOrderId: 'A' });
   });
 
+  it('marks the member code used as well (MRD-01)', async () => {
+    order('A', { couponCode: 'ABCDEFGHJKMNPQRS', memberCouponCode: 'MEMBERCODE2345AB' });
+    store.set('coupons/ABCDEFGHJKMNPQRS', { code: 'ABCDEFGHJKMNPQRS', active: true, source: 'scratch' });
+    store.set('coupons/MEMBERCODE2345AB', { code: 'MEMBERCODE2345AB', active: true, source: 'welcome' });
+    await markOrderPlaced(db, docRef('orders/A') as never, NOW);
+    expect(store.get('coupons/ABCDEFGHJKMNPQRS')).toMatchObject({ usedByOrderId: 'A' });
+    expect(store.get('coupons/MEMBERCODE2345AB')).toMatchObject({ usedAt: NOW.toISOString(), usedByOrderId: 'A' });
+  });
+
   it('leaves closed, delivered and older orders alone', async () => {
     order('A', { placedAt: daysAgo(20), orderStatus: 'closed' });
     order('B', { placedAt: daysAgo(20), orderStatus: 'delivered' });

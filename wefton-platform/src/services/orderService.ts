@@ -40,10 +40,16 @@ export async function createOrder(
   discount = 0,
   couponCode = '',
   customerEmail = '',
-  discountFlat = 0
+  discountFlat = 0,
+  member: { code: string; flat: number } | null = null
 ): Promise<Order> {
   const db = requireDb();
-  const { subtotal, discountAmount, shipping, taxes, total } = computeOrderTotals(items, discount, discountFlat);
+  const { subtotal, discountAmount, memberDiscount, shipping, taxes, total } = computeOrderTotals(
+    items,
+    discount,
+    discountFlat,
+    member?.flat ?? 0
+  );
 
   const orderData = {
     orderId: generateOrderId(),
@@ -60,7 +66,9 @@ export async function createOrder(
       variantId: i.variantId || '',
     })),
     // Kept so the payment server can re-check the discount.
-    couponCode: discountAmount > 0 ? couponCode : '',
+    couponCode: discountAmount - memberDiscount > 0 ? couponCode : '',
+    // The member code (MRD-01) only when it actually took money off.
+    ...(member && memberDiscount > 0 ? { memberCouponCode: member.code, memberDiscount } : {}),
     subtotal,
     discountAmount,
     shipping,
