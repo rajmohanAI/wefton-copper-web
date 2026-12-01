@@ -1,5 +1,5 @@
 // ============================================================
-// Wefton Copper — First-order ₹100 welcome gift (MRD-01)
+// Wefton Copper — First-order ₹99 welcome gift (MRD-01)
 // ============================================================
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,9 +70,9 @@ beforeEach(() => {
 });
 
 describe('issueWelcomeCoupon', () => {
-  it('creates one private ₹100 coupon, valid for 30 days, and keeps a copy on the member', async () => {
+  it('creates one private ₹99 coupon, valid for 30 days, and keeps a copy on the member', async () => {
     const gift = (await issueWelcomeCoupon(db, member, NOW, random))!;
-    expect(gift.label).toBe('₹100');
+    expect(gift.label).toBe('₹99');
     expect(gift.code).toMatch(/^[A-Z2-9]{16}$/);
     expect(store.get(`coupons/${gift.code}`)).toMatchObject({
       discount: 0,
@@ -116,7 +116,7 @@ describe('welcomeGiftFor (first order only)', () => {
 describe('using a welcome coupon', () => {
   it('works at checkout once, then is used up', async () => {
     const gift = (await issueWelcomeCoupon(db, member, NOW, random))!;
-    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: true, discount: 0, discountFlat: 100 });
+    expect(await checkCouponCode(db, gift.code)).toEqual({ valid: true, discount: 0, discountFlat: 99 });
     await redeemScratchCoupon(db, { orderId: 'WC-1', couponCode: gift.code }, NOW);
     expect(store.get(`coupons/${gift.code}`)).toMatchObject({ usedByOrderId: 'WC-1' });
     expect(await checkCouponCode(db, gift.code)).toEqual({ valid: false, error: 'This coupon has already been used' });

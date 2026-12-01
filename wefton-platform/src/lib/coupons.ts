@@ -187,9 +187,9 @@ export function isOneUseCoupon(coupon: Pick<Coupon, 'source'>): boolean {
 // Welcome coupons (MRD-01)
 // ============================================================
 // A new "Join our family" member who has never placed an order gets one
-// private code by email: a fixed ₹100 off, usable once, for 30 days.
+// private code by email: the ₹99 new-customer offer, usable once, for 30 days.
 
-export const WELCOME_DISCOUNT_FLAT = 100;
+export const WELCOME_DISCOUNT_FLAT = 99;
 export const WELCOME_VALID_DAYS = 30;
 
 /** When a welcome coupon issued at `issuedAt` starts (straight away) and stops working. */

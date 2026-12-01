@@ -1,7 +1,7 @@
 // ============================================================
 // Wefton Copper — First-order welcome gift (MRD-01, server only)
 // A new "Join our family" member who has never placed an order gets one
-// private ₹100 coupon by email, usable once within 30 days. The coupon doc
+// private ₹99 coupon by email, usable once within 30 days. The coupon doc
 // id is its code (like scratch card coupons), and the member keeps a copy
 // so joining twice never issues a second one.
 // ============================================================
@@ -11,7 +11,7 @@ import { formatCouponDiscount, generateScratchCode, WELCOME_DISCOUNT_FLAT, welco
 
 export interface WelcomeCoupon {
   code: string;
-  /** "₹100" */
+  /** "₹99" */
   label: string;
   expiresAt: string;
 }
