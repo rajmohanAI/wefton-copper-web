@@ -173,8 +173,11 @@ async function moveStock(tx: Transaction, moves: StockMove[], direction: -1 | 1,
 
 const OPEN_FOR_STOCK: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
 
-/** Orders whose items can still be swapped for another size (not yet shipped). */
-export const OPEN_FOR_CHANGES: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
+/**
+ * Orders whose items can be swapped for another size: every order except a
+ * cancelled one, so a size exchange after shipping or delivery works too.
+ */
+export const OPEN_FOR_CHANGES: Order['orderStatus'][] = ['placed', 'confirmed', 'processing', 'shipped', 'delivered', 'closed'];
 
 /** The product's variants, for the admin's "change size" picker. */
 export async function getProductVariants(productId: string): Promise<ProductVariant[]> {
@@ -198,7 +201,7 @@ export async function changeOrderItemVariant(docId: string, lineIndex: number, v
     const order = (await tx.get(orderRef)).data() as Order | undefined;
     if (!order) throw new Error('Order not found.');
     if (!OPEN_FOR_CHANGES.includes(order.orderStatus)) {
-      throw new Error(`A ${order.orderStatus} order can't be changed. Sizes can be changed until the order ships.`);
+      throw new Error(`A ${order.orderStatus} order can't be changed.`);
     }
     const line = order.products?.[lineIndex];
     if (!line) throw new Error('That order line no longer exists.');
