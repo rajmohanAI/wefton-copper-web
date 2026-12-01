@@ -12,15 +12,16 @@ import {
   ExternalLink,
   Copy,
   FileText,
+  Repeat,
 } from 'lucide-react';
 import { getFirebaseAuth, getFirebaseDb } from '@/lib/firebase';
-import { needsStockTaken, takeOrderStock, updateOrderStatus } from '@/services/orderService';
+import { OPEN_FOR_CHANGES, changeOrderItemVariant, getProductVariants, needsStockTaken, takeOrderStock, updateOrderStatus } from '@/services/orderService';
 import { formatPrice, toDate } from '@/lib/utils';
 import { itemsSummary } from '@/lib/orderSummary';
 import { canInvoice, invoiceFileName } from '@/lib/invoice';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
-import type { Order } from '@/types';
+import type { Order, ProductVariant } from '@/types';
 
 type OrderSubTab = 'pending' | 'all';
 
@@ -82,7 +83,7 @@ export default function AdminOrders() {
   const [subTab, setSubTab] = useState<OrderSubTab>('pending');
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [pickedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [trackingInputs, setTrackingInputs] = useState<Record<string, string>>({});
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showUnpaid, setShowUnpaid] = useState(false);
@@ -115,6 +116,54 @@ export default function AdminOrders() {
 
     return () => unsubscribe();
   }, []);
+
+  // The open order, kept in step with the live list (e.g. after a size change).
+  const selectedOrder = pickedOrder ? orders.find((o) => o.orderId === pickedOrder.orderId) ?? pickedOrder : null;
+
+  // WC-Issue-38: change an order line to another size (customer asked for L instead of M).
+  const [sizeEdit, setSizeEdit] = useState<{ orderId: string; idx: number; variants: ProductVariant[]; variantId: string } | null>(null);
+  const [sizeSaving, setSizeSaving] = useState(false);
+  const openSizeEdit = useCallback(async (order: Order, idx: number) => {
+    const line = order.products?.[idx];
+    if (!line) return;
+    try {
+      const variants = await getProductVariants(line.productId);
+      const sameColour = variants.filter((v) => (v.color || '').toLowerCase() === (line.color || '').toLowerCase());
+      const isCurrent = (v: ProductVariant) =>
+        line.variantId ? v.variantId === line.variantId : (v.size || '') === (line.size || '') && (v.color || '').toLowerCase() === (line.color || '').toLowerCase();
+      const options = (sameColour.length ? sameColour : variants).filter((v) => !isCurrent(v));
+      if (!options.length) {
+        alert('This product has no other sizes to change to.');
+        return;
+      }
+      setSizeEdit({ orderId: order.orderId, idx, variants: options, variantId: options[0].variantId });
+    } catch (err) {
+      console.error('Failed to load sizes:', err);
+      alert('Could not load the sizes for this product.');
+    }
+  }, []);
+  const saveSizeEdit = useCallback(async (order: Order & { _docId?: string }) => {
+    if (!sizeEdit) return;
+    const variant = sizeEdit.variants.find((v) => v.variantId === sizeEdit.variantId);
+    const line = order.products?.[sizeEdit.idx];
+    if (!variant || !line) return;
+    const label = [variant.color, variant.size].filter(Boolean).join(' ');
+    const stockNote = order.stockDeductedAt && !order.stockRestoredAt
+      ? `\n\nStock: ${line.size || 'old size'} +${line.quantity}, ${variant.size} -${line.quantity}.`
+      : '';
+    const invoiceNote = order.invoiceNumber ? `\nInvoice ${order.invoiceNumber} keeps its number; download it again for the new size.` : '';
+    if (!confirm(`Change "${line.title}" from ${line.size || '-'} to ${label}? The price stays the same.${stockNote}${invoiceNote}`)) return;
+    setSizeSaving(true);
+    try {
+      await changeOrderItemVariant(order._docId || order.orderId, sizeEdit.idx, variant.variantId);
+      setSizeEdit(null);
+    } catch (err) {
+      console.error('Failed to change size:', err);
+      alert(err instanceof Error ? err.message : 'Failed to change the size.');
+    } finally {
+      setSizeSaving(false);
+    }
+  }, [sizeEdit]);
 
   // Older orders didn't store the customer's email; look it up from their account.
   useEffect(() => {
@@ -645,7 +694,8 @@ export default function AdminOrders() {
                   <p className="text-[10px] uppercase tracking-wider text-[var(--text-muted)]">Items ({selectedOrder.products?.length})</p>
                   <div className="space-y-2">
                     {selectedOrder.products?.map((item, idx) => (
-                      <div key={idx} className="flex items-center gap-3 p-3 rounded bg-[var(--wc-canvas)]">
+                      <div key={idx} className="rounded bg-[var(--wc-canvas)]">
+                      <div className="flex items-center gap-3 p-3">
                         {item.image && (
                           <img
                             src={item.image}
@@ -666,7 +716,42 @@ export default function AdminOrders() {
                             {' · '}Qty: {item.quantity}
                           </p>
                         </div>
-                        <p className="text-xs text-[var(--copper-light)]">{formatPrice(item.price * item.quantity)}</p>
+                        <div className="flex flex-col items-end gap-1 shrink-0">
+                          <p className="text-xs text-[var(--copper-light)]">{formatPrice(item.price * item.quantity)}</p>
+                          {OPEN_FOR_CHANGES.includes(selectedOrder.orderStatus) && !(sizeEdit?.orderId === selectedOrder.orderId && sizeEdit.idx === idx) && (
+                            <button
+                              type="button"
+                              onClick={() => openSizeEdit(selectedOrder, idx)}
+                              className="inline-flex items-center gap-1 text-[10px] text-[var(--text-muted)] hover:text-[var(--copper-light)]"
+                            >
+                              <Repeat size={11} /> Change size
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {sizeEdit?.orderId === selectedOrder.orderId && sizeEdit.idx === idx && (
+                        <div className="flex flex-wrap items-center gap-2 px-3 pb-3 -mt-1">
+                          <label className="text-[10px] text-[var(--text-muted)]" htmlFor={`size-edit-${idx}`}>New size</label>
+                          <select
+                            id={`size-edit-${idx}`}
+                            value={sizeEdit.variantId}
+                            onChange={(e) => setSizeEdit({ ...sizeEdit, variantId: e.target.value })}
+                            className={`${ADMIN_SELECT} text-xs px-2 py-1`}
+                          >
+                            {sizeEdit.variants.map((v) => (
+                              <option key={v.variantId} value={v.variantId}>
+                                {[v.color !== item.color ? v.color : '', v.size].filter(Boolean).join(' ')} ({v.inventory} in stock)
+                              </option>
+                            ))}
+                          </select>
+                          <Button size="sm" onClick={() => saveSizeEdit(selectedOrder)} disabled={sizeSaving}>
+                            {sizeSaving ? 'Saving…' : 'Save'}
+                          </Button>
+                          <Button size="sm" variant="ghost" onClick={() => setSizeEdit(null)} disabled={sizeSaving}>
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
                       </div>
                     ))}
                   </div>

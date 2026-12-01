@@ -19,10 +19,10 @@ import {
 } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { getFirebaseAuth, getFirebaseDb, getFirebaseStorage } from '@/lib/firebase';
-import type { Order, CartItem, Address, OrderStatusEvent, RewardCoupon } from '@/types';
+import type { Order, CartItem, Address, OrderStatusEvent, Product, ProductVariant, RewardCoupon } from '@/types';
 import { generateOrderId } from '@/lib/utils';
 import { computeOrderTotals } from '@/lib/orderPricing';
-import { applyStockMoves, planStockMoves, type StockedProduct, type StockMove } from '@/lib/orderStock';
+import { applyStockMoves, planStockMoves, planVariantChange, type StockedProduct, type StockMove } from '@/lib/orderStock';
 
 const ORDERS_COL = 'orders';
 
@@ -172,6 +172,64 @@ async function moveStock(tx: Transaction, moves: StockMove[], direction: -1 | 1,
 }
 
 const OPEN_FOR_STOCK: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
+
+/** Orders whose items can still be swapped for another size (not yet shipped). */
+export const OPEN_FOR_CHANGES: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
+
+/** The product's variants, for the admin's "change size" picker. */
+export async function getProductVariants(productId: string): Promise<ProductVariant[]> {
+  const snap = await getDoc(doc(requireDb(), 'products', productId));
+  return snap.exists() ? ((snap.data() as Product).variants || []) : [];
+}
+
+/**
+ * Admin: moves one order line to another size or colour of the same product
+ * (WC-Issue-38: a customer asks for L instead of M). In one transaction it
+ * puts the old size back into stock and takes the new one, updates the
+ * order line (the invoice is built from it, so it shows the new size and
+ * SKU under the same invoice number) and records the change in the order
+ * history. The line keeps the price the customer paid.
+ */
+export async function changeOrderItemVariant(docId: string, lineIndex: number, variantId: string): Promise<string> {
+  const db = requireDb();
+  const orderRef = doc(db, ORDERS_COL, docId);
+  const at = new Date().toISOString();
+  return runTransaction(db, async (tx) => {
+    const order = (await tx.get(orderRef)).data() as Order | undefined;
+    if (!order) throw new Error('Order not found.');
+    if (!OPEN_FOR_CHANGES.includes(order.orderStatus)) {
+      throw new Error(`A ${order.orderStatus} order can't be changed. Sizes can be changed until the order ships.`);
+    }
+    const line = order.products?.[lineIndex];
+    if (!line) throw new Error('That order line no longer exists.');
+    const products = await readProducts(tx, [line.productId]);
+    const variant = (products.get(line.productId)?.variants || []).find((v) => v.variantId === variantId);
+    if (!variant) throw new Error('That size is no longer in the catalog.');
+    const change = planVariantChange(order, lineIndex, variant);
+
+    // Reads are done; now the writes. Put the old size back, then take the new one.
+    let stock = products;
+    for (const [moves, direction] of [[change.putBack, 1], [change.take, -1]] as const) {
+      if (!moves.length) continue;
+      const { updates, shortfalls } = applyStockMoves(moves, stock, direction);
+      if (shortfalls.length) console.warn('[Stock] More ordered than in stock:', shortfalls.join(', '));
+      stock = new Map(stock);
+      for (const [id, s] of updates) stock.set(id, s);
+    }
+    if (change.putBack.length || change.take.length) {
+      const s = stock.get(line.productId)!;
+      tx.update(doc(db, 'products', line.productId), { inventory: s.inventory, variants: s.variants, updatedAt: at });
+    }
+    const event: OrderStatusEvent = { status: order.orderStatus, at, by: 'admin', note: change.summary };
+    tx.update(orderRef, {
+      products: change.products,
+      ...(change.stockMoves ? { stockMoves: change.stockMoves } : {}),
+      statusHistory: arrayUnion(event),
+      updatedAt: serverTimestamp(),
+    });
+    return change.summary;
+  });
+}
 
 /**
  * True for a paid, open order that never took its items out of stock
