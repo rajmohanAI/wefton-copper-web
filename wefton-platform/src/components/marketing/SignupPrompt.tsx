@@ -66,7 +66,7 @@ export default function SignupPrompt() {
       </h2>
       <p className="mt-1 text-sm text-[var(--text-muted)] leading-relaxed">
         Get a ₹{WELCOME_DISCOUNT_FLAT} member code, extra off any order of ₹{MEMBER_MIN_SUBTOTAL.toLocaleString('en-IN')} and
-        above, even with other offers. Plus one email a month with new arrivals and stories. Leave anytime.
+        above, even with other offers. Get monthly updates on new arrivals and stories. Leave anytime.
       </p>
       <div className="mt-3">
         <NewsletterForm id="prompt-newsletter" onPage />
