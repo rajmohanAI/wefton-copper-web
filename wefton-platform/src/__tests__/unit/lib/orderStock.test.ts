@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyStockMoves, matchVariantIndex, planStockMoves, type StockedProduct } from '@/lib/orderStock';
+import { applyStockMoves, matchVariantIndex, planStockMoves, planVariantChange, type StockedProduct } from '@/lib/orderStock';
 import type { OrderItem, ProductVariant } from '@/types';
 
 const variants: ProductVariant[] = [
@@ -59,5 +59,51 @@ describe('stock moves', () => {
     const moves = planStockMoves([line({ productId: 'p2', quantity: 2 }), line({ productId: 'gone' })], products);
     expect(moves).toHaveLength(1);
     expect(applyStockMoves(moves, products, -1).updates.get('p2')!.inventory).toBe(3);
+  });
+});
+
+describe('planVariantChange (WC-Issue-38)', () => {
+  const tbL: ProductVariant = { variantId: 'tb-l', size: 'L', color: 'Teal Blue', inventory: 5, sku: 'WCPM001-TB-L' };
+  const order = (extra = {}) => ({
+    products: [line({ size: 'S', color: 'Teal Blue', variantId: 'tb-s' }), line({ size: 'M', color: 'Teal Blue', variantId: 'tb-m', sku: 'WCPM001-TB-M', quantity: 2 })],
+    ...extra,
+  });
+
+  it('swaps the line to the new size and keeps its price', () => {
+    const c = planVariantChange(order(), 1, tbL);
+    expect(c.products[1]).toMatchObject({ size: 'L', color: 'Teal Blue', variantId: 'tb-l', sku: 'WCPM001-TB-L', price: 689, quantity: 2 });
+    expect(c.products[0].size).toBe('S');
+    expect(c.summary).toBe('Line 2 (Tee) changed M → L');
+    // No stock was taken yet, so no stock moves.
+    expect(c.putBack).toEqual([]);
+    expect(c.take).toEqual([]);
+    expect(c.stockMoves).toBeUndefined();
+  });
+
+  it('puts the old size back, takes the new one and updates the stock record', () => {
+    const products = catalog();
+    products.get('p1')!.variants!.push({ ...tbL });
+    const placed = order();
+    const stockMoves = planStockMoves(placed.products, products);
+    const c = planVariantChange({ ...placed, stockDeductedAt: 'x', stockMoves }, 1, tbL);
+    expect(c.putBack).toEqual([{ productId: 'p1', variantId: 'tb-m', size: 'M', color: 'Teal Blue', quantity: 2 }]);
+    expect(c.take).toEqual([{ productId: 'p1', variantId: 'tb-l', size: 'L', color: 'Teal Blue', quantity: 2 }]);
+    expect(c.stockMoves!.map((m) => m.variantId)).toEqual(['tb-s', 'tb-l']);
+    const back = applyStockMoves(c.putBack, products, 1).updates.get('p1')!;
+    const after = applyStockMoves(c.take, new Map([['p1', back]]), -1).updates.get('p1')!;
+    expect(after.variants.find((v) => v.variantId === 'tb-m')!.inventory).toBe(12);
+    expect(after.variants.find((v) => v.variantId === 'tb-l')!.inventory).toBe(3);
+    expect(after.inventory).toBe(30);
+  });
+
+  it('leaves stock alone once a cancellation gave it back', () => {
+    const c = planVariantChange(order({ stockDeductedAt: 'x', stockRestoredAt: 'y', stockMoves: [] }), 1, tbL);
+    expect(c.take).toEqual([]);
+    expect(c.stockMoves).toBeUndefined();
+  });
+
+  it('refuses a missing line or the same size', () => {
+    expect(() => planVariantChange(order(), 5, tbL)).toThrow();
+    expect(() => planVariantChange(order(), 1, { variantId: 'tb-m', size: 'M', color: 'Teal Blue', inventory: 1 })).toThrow();
   });
 });
