@@ -26,9 +26,8 @@ import type { Order, ProductVariant } from '@/types';
 
 type OrderSubTab = 'pending' | 'all';
 
-// WC-Issue-39: orders that still need a shipping label, and the A4 sheet count.
+// WC-Issue-39: shipping labels, three to an A4 sheet. Any status except cancelled.
 const LABELS_PER_SHEET = 3;
-const LABEL_READY_STATUSES: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
 function sheetsFor(n: number): string {
   const sheets = Math.ceil(n / LABELS_PER_SHEET);
   return `${sheets} A4 sheet${sheets === 1 ? '' : 's'}`;
@@ -302,20 +301,18 @@ export default function AdminOrders() {
     (order: Order & { _docId?: string }) => downloadLabels([order._docId || order.orderId], order._docId || order.orderId),
     [downloadLabels]
   );
-  const handlePrintPicked = useCallback(async () => {
-    if (await downloadLabels(labelPick, 'picked')) setLabelPick([]);
-  }, [downloadLabels, labelPick]);
-  // Every order still waiting to ship (placed, confirmed or processing).
-  const inProgressIds = useMemo(
-    () =>
+  // Ticked orders, minus any cancelled since they were ticked.
+  const printableIds = useMemo(() => {
+    const cancelled = new Set(
       (orders as (Order & { _docId?: string })[])
-        .filter((o) => LABEL_READY_STATUSES.includes(o.orderStatus))
-        .map((o) => o._docId || o.orderId),
-    [orders]
-  );
-  const handlePrintInProgress = useCallback(() => {
-    void downloadLabels(inProgressIds, 'in-progress');
-  }, [downloadLabels, inProgressIds]);
+        .filter((o) => o.orderStatus === 'cancelled')
+        .map((o) => o._docId || o.orderId)
+    );
+    return labelPick.filter((id) => !cancelled.has(id));
+  }, [orders, labelPick]);
+  const handlePrintPicked = useCallback(async () => {
+    if (await downloadLabels(printableIds, 'picked')) setLabelPick([]);
+  }, [downloadLabels, printableIds]);
 
   // Orders placed before stock tracking: take their items out of stock once.
   const [stockLoading, setStockLoading] = useState<string | null>(null);
@@ -500,30 +497,21 @@ export default function AdminOrders() {
                 </div>
               ) : (
                 <>
-                  {/* Shipping labels (WC-Issue-39): every in-progress order, or just the ticked ones */}
+                  {/* Shipping labels for the ticked orders (WC-Issue-39) */}
                   <div className="flex flex-wrap items-center gap-3 px-1">
                     <Button
                       variant="secondary"
                       size="sm"
-                      disabled={!inProgressIds.length}
-                      loading={labelLoading === 'in-progress'}
-                      onClick={handlePrintInProgress}
-                    >
-                      <Tag size={14} /> Print labels for in-progress orders ({inProgressIds.length})
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      disabled={!labelPick.length}
+                      disabled={!printableIds.length}
                       loading={labelLoading === 'picked'}
                       onClick={handlePrintPicked}
                     >
-                      <Tag size={14} /> Print ticked{labelPick.length ? ` (${labelPick.length})` : ''}
+                      <Tag size={14} /> Print shipping labels{printableIds.length ? ` (${printableIds.length})` : ''}
                     </Button>
                     <span className="text-xs text-[var(--text-muted)]">
-                      {labelPick.length
-                        ? `${sheetsFor(labelPick.length)} for the ticked orders, ${LABELS_PER_SHEET} labels per sheet`
-                        : `In progress = placed, confirmed or processing. ${LABELS_PER_SHEET} labels per A4 sheet.`}
+                      {printableIds.length
+                        ? `${sheetsFor(printableIds.length)}, ${LABELS_PER_SHEET} labels per sheet`
+                        : `Tick orders to print their labels, ${LABELS_PER_SHEET} per A4 sheet (not for cancelled orders)`}
                     </span>
                     {labelPick.length > 0 && (
                       <button type="button" onClick={() => setLabelPick([])} className="text-xs text-[var(--text-muted)] underline hover:text-[var(--text-light)]">
@@ -557,10 +545,12 @@ export default function AdminOrders() {
                           <label className="flex items-center gap-2 min-w-0 cursor-pointer">
                             <input
                               type="checkbox"
-                              checked={labelPick.includes(docId)}
+                              checked={order.orderStatus !== 'cancelled' && labelPick.includes(docId)}
+                              disabled={order.orderStatus === 'cancelled'}
+                              title={order.orderStatus === 'cancelled' ? 'No shipping label for cancelled orders' : undefined}
                               onChange={() => toggleLabelPick(docId)}
                               aria-label={`Select ${order.orderId} for shipping labels`}
-                              className="w-3.5 h-3.5 shrink-0 accent-[var(--copper-main)]"
+                              className="w-3.5 h-3.5 shrink-0 accent-[var(--copper-main)] disabled:opacity-30"
                             />
                             <span className="text-xs font-medium text-[var(--text-light)] truncate" title={order.orderId}>{order.orderId}</span>
                           </label>
@@ -636,10 +626,12 @@ export default function AdminOrders() {
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input
                                 type="checkbox"
-                                checked={labelPick.includes(docId)}
+                                checked={order.orderStatus !== 'cancelled' && labelPick.includes(docId)}
+                                disabled={order.orderStatus === 'cancelled'}
+                                title={order.orderStatus === 'cancelled' ? 'No shipping label for cancelled orders' : undefined}
                                 onChange={() => toggleLabelPick(docId)}
                                 aria-label={`Select ${order.orderId} for shipping labels`}
-                                className="w-4 h-4 accent-[var(--copper-main)]"
+                                className="w-4 h-4 accent-[var(--copper-main)] disabled:opacity-30"
                               />
                               <span className="text-sm font-medium text-[var(--text-light)]">{order.orderId}</span>
                             </label>
@@ -975,6 +967,8 @@ export default function AdminOrders() {
                     <Button
                       variant="secondary"
                       size="sm"
+                      disabled={selectedOrder.orderStatus === 'cancelled'}
+                      title={selectedOrder.orderStatus === 'cancelled' ? 'No shipping label for cancelled orders' : undefined}
                       loading={labelLoading === ((selectedOrder as Order & { _docId?: string })._docId || selectedOrder.orderId)}
                       onClick={() => handleDownloadLabel(selectedOrder as Order & { _docId?: string })}
                     >
