@@ -18,9 +18,12 @@ const LABEL_W = PAGE_W - 2 * M;
 const LABEL_H = (PAGE_H - 2 * M) / LABELS_PER_SHEET; // about 94 mm
 const PAD = 16;
 
-const INK = rgb(0.1, 0.1, 0.12);
-const MUTED = rgb(0.4, 0.4, 0.44);
-const COPPER = rgb(0.72, 0.37, 0.15); // #B85E26
+// All label text is pure black (Raja, 2026-12-02): prints cleanly on any printer.
+const INK = rgb(0, 0, 0);
+const MUTED = INK;
+const COPPER = INK;
+const BORDER = rgb(0.4, 0.4, 0.44);
+const HEADING = 20;
 const RULE = rgb(0.75, 0.75, 0.78);
 
 const Y = (top: number) => PAGE_H - top;
@@ -85,7 +88,7 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
     y: Y(top + LABEL_H),
     width: LABEL_W,
     height: LABEL_H,
-    borderColor: MUTED,
+    borderColor: BORDER,
     borderWidth: 0.7,
     borderDashArray: [5, 4],
   });
@@ -112,8 +115,9 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
   page.drawLine({ start: { x: divX, y: Y(colTop - 2) }, end: { x: divX, y: Y(colBottom) }, thickness: 0.6, color: RULE });
 
   // From
-  spaced(page, 'FROM', inL, colTop, bold, 7.5, 1.1, COPPER);
-  let f = colTop + 15;
+  // FROM / TO in big bold letters (Raja, 2026-12-02: delivery standard).
+  text(page, 'FROM:', inL, colTop, bold, HEADING);
+  let f = colTop + HEADING + 8;
   f = block(page, [data.from.name], inL, f, fromW, bold, 11, 1.4);
   f = block(page, data.from.lines, inL, f, fromW, regular, 9.5, 1.4);
   f = block(page, [`PIN ${data.from.pincode}`], inL, f, fromW, bold, 9.5, 1.4);
@@ -121,8 +125,8 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
   block(page, ['If undelivered, please return to this address.'], inL, f + 5, fromW, regular, 8, 1.35, MUTED);
 
   // To
-  spaced(page, 'SHIP TO', toX, colTop, bold, 7.5, 1.1, COPPER);
-  let r = colTop + 16;
+  text(page, 'TO:', toX, colTop, bold, HEADING);
+  let r = colTop + HEADING + 8;
   r = block(page, [data.to.name], toX, r, toW, bold, 19, 1.25);
   r = block(page, data.to.lines, toX, r + 3, toW, regular, 13.5, 1.35);
   if (data.to.pincode) r = block(page, [`PIN ${data.to.pincode}`], toX, r + 4, toW, bold, 17, 1.25);
