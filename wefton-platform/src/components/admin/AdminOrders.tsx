@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { collection, query, orderBy, onSnapshot } from 'firebase/firestore';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -25,6 +25,14 @@ import Button from '@/components/ui/Button';
 import type { Order, ProductVariant } from '@/types';
 
 type OrderSubTab = 'pending' | 'all';
+
+// WC-Issue-39: orders that still need a shipping label, and the A4 sheet count.
+const LABELS_PER_SHEET = 3;
+const LABEL_READY_STATUSES: Order['orderStatus'][] = ['placed', 'confirmed', 'processing'];
+function sheetsFor(n: number): string {
+  const sheets = Math.ceil(n / LABELS_PER_SHEET);
+  return `${sheets} A4 sheet${sheets === 1 ? '' : 's'}`;
+}
 
 // Colour-coded badge mapping for payment status
 function getPaymentBadgeVariant(status: Order['paymentStatus']): 'success' | 'warning' | 'error' | 'neutral' | 'copper' {
@@ -252,7 +260,7 @@ export default function AdminOrders() {
     }
   }, []);
 
-  // WC-Issue-39: shipping labels, four to an A4 sheet (From left, To right).
+  // WC-Issue-39: shipping labels, three to an A4 sheet (From left, To right).
   const [labelLoading, setLabelLoading] = useState<string | null>(null);
   const [labelPick, setLabelPick] = useState<string[]>([]);
   const toggleLabelPick = useCallback((docId: string) => {
@@ -297,6 +305,17 @@ export default function AdminOrders() {
   const handlePrintPicked = useCallback(async () => {
     if (await downloadLabels(labelPick, 'picked')) setLabelPick([]);
   }, [downloadLabels, labelPick]);
+  // Every order still waiting to ship (placed, confirmed or processing).
+  const inProgressIds = useMemo(
+    () =>
+      (orders as (Order & { _docId?: string })[])
+        .filter((o) => LABEL_READY_STATUSES.includes(o.orderStatus))
+        .map((o) => o._docId || o.orderId),
+    [orders]
+  );
+  const handlePrintInProgress = useCallback(() => {
+    void downloadLabels(inProgressIds, 'in-progress');
+  }, [downloadLabels, inProgressIds]);
 
   // Orders placed before stock tracking: take their items out of stock once.
   const [stockLoading, setStockLoading] = useState<string | null>(null);
@@ -481,8 +500,17 @@ export default function AdminOrders() {
                 </div>
               ) : (
                 <>
-                  {/* Shipping labels for the ticked orders (WC-Issue-39) */}
+                  {/* Shipping labels (WC-Issue-39): every in-progress order, or just the ticked ones */}
                   <div className="flex flex-wrap items-center gap-3 px-1">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={!inProgressIds.length}
+                      loading={labelLoading === 'in-progress'}
+                      onClick={handlePrintInProgress}
+                    >
+                      <Tag size={14} /> Print labels for in-progress orders ({inProgressIds.length})
+                    </Button>
                     <Button
                       variant="secondary"
                       size="sm"
@@ -490,12 +518,12 @@ export default function AdminOrders() {
                       loading={labelLoading === 'picked'}
                       onClick={handlePrintPicked}
                     >
-                      <Tag size={14} /> Print shipping labels{labelPick.length ? ` (${labelPick.length})` : ''}
+                      <Tag size={14} /> Print ticked{labelPick.length ? ` (${labelPick.length})` : ''}
                     </Button>
                     <span className="text-xs text-[var(--text-muted)]">
                       {labelPick.length
-                        ? `${Math.ceil(labelPick.length / 4)} A4 sheet${labelPick.length > 4 ? 's' : ''}, 4 labels per sheet`
-                        : 'Tick orders to print their labels, 4 per A4 sheet'}
+                        ? `${sheetsFor(labelPick.length)} for the ticked orders, ${LABELS_PER_SHEET} labels per sheet`
+                        : `In progress = placed, confirmed or processing. ${LABELS_PER_SHEET} labels per A4 sheet.`}
                     </span>
                     {labelPick.length > 0 && (
                       <button type="button" onClick={() => setLabelPick([])} className="text-xs text-[var(--text-muted)] underline hover:text-[var(--text-light)]">

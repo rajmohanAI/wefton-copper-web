@@ -62,11 +62,12 @@ describe('shipping label (WC-Issue-39)', () => {
     expect(shippingLabelFileName('WC-AB/12')).toBe('Shipping-Label-WC-AB12.pdf');
   });
 
-  it('prints four labels to a sheet', async () => {
+  it('prints three labels to a sheet', async () => {
     const label = buildShippingLabel(order);
     const pages = async (n: number) => (await PDFDocument.load(await renderShippingLabelsPdf(Array(n).fill(label)))).getPageCount();
-    expect(await pages(4)).toBe(1);
-    expect(await pages(5)).toBe(2);
-    expect(await pages(8)).toBe(2);
+    expect(await pages(3)).toBe(1);
+    expect(await pages(4)).toBe(2);
+    expect(await pages(6)).toBe(2);
+    expect(await pages(7)).toBe(3);
   });
 });

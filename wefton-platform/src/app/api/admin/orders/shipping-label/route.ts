@@ -8,7 +8,7 @@ import type { Order } from '@/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_LABELS = 40;
+const MAX_LABELS = 150;
 
 /**
  * POST /api/admin/orders/shipping-label with { orderIds } (order document

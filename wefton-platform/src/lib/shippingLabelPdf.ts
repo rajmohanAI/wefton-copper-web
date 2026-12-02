@@ -13,9 +13,9 @@ import type { ShippingLabelData } from '@/lib/shippingLabel';
 const PAGE_W = 595.28; // A4 portrait
 const PAGE_H = 841.89;
 const M = 22; // sheet margin, about 8 mm (inside every printer's safe area)
-export const LABELS_PER_SHEET = 4;
+export const LABELS_PER_SHEET = 3;
 const LABEL_W = PAGE_W - 2 * M;
-const LABEL_H = (PAGE_H - 2 * M) / LABELS_PER_SHEET; // about 70 mm
+const LABEL_H = (PAGE_H - 2 * M) / LABELS_PER_SHEET; // about 94 mm
 const PAD = 16;
 
 const INK = rgb(0.1, 0.1, 0.12);
@@ -95,15 +95,15 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
 
   // Header: order number on the left, payment mode and item count on the right.
   let t = top + PAD - 2;
-  spaced(page, 'ORDER', inL, t, bold, 6.5, 1.1, COPPER);
-  text(page, data.orderId, inL, t + 9, bold, 10.5);
-  textRight(page, data.payment, inR, t + 1, bold, 11);
-  textRight(page, `${data.itemCount} ${data.itemCount === 1 ? 'item' : 'items'}`, inR, t + 15, regular, 8, MUTED);
-  t += 29;
+  spaced(page, 'ORDER', inL, t, bold, 7.5, 1.1, COPPER);
+  text(page, data.orderId, inL, t + 11, bold, 13);
+  textRight(page, data.payment, inR, t + 1, bold, 14);
+  textRight(page, `${data.itemCount} ${data.itemCount === 1 ? 'item' : 'items'}`, inR, t + 18, regular, 10, MUTED);
+  t += 36;
   hline(page, inL, inR, t);
 
   // Columns: From (about a third) | thin rule | To.
-  const colTop = t + 10;
+  const colTop = t + 14;
   const fromW = (inR - inL) * 0.36;
   const divX = inL + fromW + 14;
   const toX = divX + 16;
@@ -112,24 +112,24 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
   page.drawLine({ start: { x: divX, y: Y(colTop - 2) }, end: { x: divX, y: Y(colBottom) }, thickness: 0.6, color: RULE });
 
   // From
-  spaced(page, 'FROM', inL, colTop, bold, 6.5, 1.1, COPPER);
-  let f = colTop + 12;
-  f = block(page, [data.from.name], inL, f, fromW, bold, 9, 1.35);
-  f = block(page, data.from.lines, inL, f, fromW, regular, 8, 1.35);
-  f = block(page, [`PIN ${data.from.pincode}`], inL, f, fromW, bold, 8, 1.35);
-  f = block(page, [`WhatsApp ${data.from.phone}`, data.from.extra[0] || ''].filter(Boolean), inL, f + 3, fromW, regular, 7.5, 1.35, MUTED);
-  block(page, ['If undelivered, please return to this address.'], inL, f + 3, fromW, regular, 6.5, 1.3, MUTED);
+  spaced(page, 'FROM', inL, colTop, bold, 7.5, 1.1, COPPER);
+  let f = colTop + 15;
+  f = block(page, [data.from.name], inL, f, fromW, bold, 11, 1.4);
+  f = block(page, data.from.lines, inL, f, fromW, regular, 9.5, 1.4);
+  f = block(page, [`PIN ${data.from.pincode}`], inL, f, fromW, bold, 9.5, 1.4);
+  f = block(page, [`WhatsApp ${data.from.phone}`, data.from.extra[0] || ''].filter(Boolean), inL, f + 5, fromW, regular, 9, 1.4, MUTED);
+  block(page, ['If undelivered, please return to this address.'], inL, f + 5, fromW, regular, 8, 1.35, MUTED);
 
   // To
-  spaced(page, 'SHIP TO', toX, colTop, bold, 6.5, 1.1, COPPER);
-  let r = colTop + 12;
-  r = block(page, [data.to.name], toX, r, toW, bold, 14, 1.25);
-  r = block(page, data.to.lines, toX, r + 1, toW, regular, 10.5, 1.32);
-  if (data.to.pincode) r = block(page, [`PIN ${data.to.pincode}`], toX, r + 2, toW, bold, 13, 1.25);
-  if (data.to.phone) block(page, [`Phone ${data.to.phone}`], toX, r + 2, toW, regular, 10, 1.3);
+  spaced(page, 'SHIP TO', toX, colTop, bold, 7.5, 1.1, COPPER);
+  let r = colTop + 16;
+  r = block(page, [data.to.name], toX, r, toW, bold, 19, 1.25);
+  r = block(page, data.to.lines, toX, r + 3, toW, regular, 13.5, 1.35);
+  if (data.to.pincode) r = block(page, [`PIN ${data.to.pincode}`], toX, r + 4, toW, bold, 17, 1.25);
+  if (data.to.phone) block(page, [`Phone ${data.to.phone}`], toX, r + 4, toW, regular, 13, 1.3);
 }
 
-/** All the labels, four to an A4 sheet, in the order given. */
+/** All the labels, three to an A4 sheet, in the order given. */
 export async function renderShippingLabelsPdf(labels: ShippingLabelData[]): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.setTitle(labels.length === 1 ? `Shipping label ${labels[0].orderId}` : `Shipping labels (${labels.length})`);
