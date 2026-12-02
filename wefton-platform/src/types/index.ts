@@ -147,6 +147,12 @@ export interface Order {
   /** Set server-side once the Razorpay payment signature is verified. */
   razorpayPaymentId?: string;
   trackingNumber?: string;
+  /** Courier picked when the order was marked shipped (WC-Issue-40): an id from COURIERS or "other". */
+  courierId?: string;
+  courierName?: string;
+  /** Link the customer uses to track the parcel. */
+  trackingUrl?: string;
+  shippedAt?: string;
   createdAt: string;
   updatedAt?: string;
 
@@ -204,6 +210,8 @@ export interface OrderNotifications {
   confirmationSentAt?: string; // customer confirmation
   delaySentAt?: string;
   cancelSentAt?: string;
+  /** Customer told the order shipped, with its tracking number (WC-Issue-40). */
+  shippedSentAt?: string;
   /** Last time the customer was asked to wait or cancel (day 10, then 10 days after each "wait"). */
   choiceSentAt?: string;
   /** Shop told that the customer cancelled. */
