@@ -13,6 +13,8 @@ export interface OutgoingEmail {
   /** Marks the message high priority in mail clients (X-Priority / Importance). */
   highPriority?: boolean;
   replyTo?: string;
+  /** Blind copies, such as the shop's own inbox. */
+  bcc?: string | string[];
   /** Extra mail headers, such as List-Unsubscribe. */
   headers?: Record<string, string>;
 }
@@ -57,6 +59,7 @@ export async function sendEmail(email: OutgoingEmail): Promise<SendResult> {
       subject: email.subject,
       html: email.html,
       replyTo: email.replyTo ?? 'sales@weftoncopper.com',
+      ...(email.bcc ? { bcc: email.bcc } : {}),
       headers:
         email.highPriority || email.headers
           ? {
