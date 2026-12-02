@@ -18,9 +18,11 @@ const LABEL_W = PAGE_W - 2 * M;
 const LABEL_H = (PAGE_H - 2 * M) / LABELS_PER_SHEET; // about 94 mm
 const PAD = 16;
 
-const INK = rgb(0.1, 0.1, 0.12);
-const MUTED = rgb(0.4, 0.4, 0.44);
-const COPPER = rgb(0.72, 0.37, 0.15); // #B85E26
+// All label text is pure black (Raja, 2026-12-02): prints cleanly on any printer.
+const INK = rgb(0, 0, 0);
+const MUTED = INK;
+const COPPER = INK;
+const BORDER = rgb(0.4, 0.4, 0.44);
 const RULE = rgb(0.75, 0.75, 0.78);
 
 const Y = (top: number) => PAGE_H - top;
@@ -85,7 +87,7 @@ function drawLabel(page: PDFPage, data: ShippingLabelData, top: number, regular:
     y: Y(top + LABEL_H),
     width: LABEL_W,
     height: LABEL_H,
-    borderColor: MUTED,
+    borderColor: BORDER,
     borderWidth: 0.7,
     borderDashArray: [5, 4],
   });
