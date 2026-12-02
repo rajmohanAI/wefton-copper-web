@@ -4,6 +4,7 @@
 import type { Order } from '@/types';
 import { toDate } from '@/lib/utils';
 import { itemsSummary } from '@/lib/orderSummary';
+import { linkHasNumber, trackingUrlFor } from '@/lib/couriers';
 
 export { itemsSummary };
 
@@ -214,6 +215,46 @@ export function customerDelayEmail(order: Order): EmailContent {
       <p style="color:#444;">Your order <strong>#${escapeHtml(order.orderId)}</strong>, placed on ${formatOrderDate(order.placedAt || order.createdAt)}, is taking longer than we expected. We apologise for the wait. Our team is on it and will update you as soon as it's on its way.</p>
       ${itemsTable(order)}
       <p style="color:#444;margin-top:20px;">If you have any questions, just reply to this email.</p>
+    `),
+  };
+}
+
+/**
+ * WC-Issue-40: the order is on its way. Shows the courier, the tracking
+ * number in a box that selects in one tap (email clients don't run copy
+ * buttons, so tap or long-press copies it), and a button to the courier's
+ * tracking page.
+ */
+export function customerShippedEmail(order: Order): EmailContent {
+  const number = order.trackingNumber || '';
+  const courier = order.courierName || 'our courier partner';
+  const url = trackingUrlFor(order.courierId, number, order.trackingUrl);
+  const direct = linkHasNumber(order.courierId, order.trackingUrl);
+  const trackButton = url
+    ? `<p style="margin:18px 0 6px;text-align:center;">
+        <a href="${escapeHtml(url)}" style="display:inline-block;background:${COPPER};color:#ffffff;text-decoration:none;font-weight:600;padding:12px 26px;border-radius:4px;">Track your parcel</a>
+      </p>
+      <p style="margin:0;text-align:center;font-size:12px;color:#6b6661;">${
+        direct ? 'Opens your parcel on the courier\'s site.' : `On the ${escapeHtml(courier)} page, paste the tracking number above.`
+      }</p>`
+    : '';
+  return {
+    subject: `Your order #${order.orderId} has been shipped`,
+    html: layout(`
+      <h2 style="margin:0 0 6px;font-size:20px;">Your order is on its way!</h2>
+      <p style="color:#444;">Hi ${escapeHtml(customerName(order))},</p>
+      <p style="color:#444;">Good news: your order <strong>#${escapeHtml(order.orderId)}</strong> has been shipped with <strong>${escapeHtml(courier)}</strong>.</p>
+      <div style="margin:22px 0 4px;padding:16px;border:1px dashed ${COPPER};border-radius:6px;background:#fbf8f5;text-align:center;">
+        <div style="font-size:12px;letter-spacing:1px;color:#6b6661;text-transform:uppercase;">Tracking number</div>
+        <div style="font-family:'SFMono-Regular',Consolas,'Courier New',monospace;font-size:24px;font-weight:700;letter-spacing:1px;margin-top:6px;-webkit-user-select:all;user-select:all;">${escapeHtml(number)}</div>
+        <div style="font-size:12px;color:#6b6661;margin-top:6px;">Tap or long-press the number to copy it.</div>
+      </div>
+      ${trackButton}
+      <h3 style="font-size:15px;margin:26px 0 8px;">What's in the parcel</h3>
+      ${itemsTable(order)}
+      <h3 style="font-size:15px;margin:22px 0 8px;">Delivering to</h3>
+      ${addressBlock(order)}
+      <p style="color:#444;margin-top:20px;">Delivery times depend on the courier. If you have any questions, just reply to this email.</p>
     `),
   };
 }
