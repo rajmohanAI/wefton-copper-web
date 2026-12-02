@@ -20,6 +20,7 @@ import { OPEN_FOR_CHANGES, changeOrderItemVariant, getProductVariants, needsStoc
 import { formatPrice, toDate } from '@/lib/utils';
 import { itemsSummary } from '@/lib/orderSummary';
 import { canInvoice, invoiceFileName } from '@/lib/invoice';
+import { COURIERS, OTHER_COURIER, trackingUrlFor } from '@/lib/couriers';
 import Badge from '@/components/ui/Badge';
 import Button from '@/components/ui/Button';
 import type { Order, ProductVariant } from '@/types';
@@ -84,6 +85,16 @@ const isUnpaid = (o: Order) => o.paymentStatus === 'pending' && !o.placedAt;
 
 const ORDER_GRID = 'grid-cols-[minmax(0,1.2fr)_88px_minmax(0,1.4fr)_minmax(0,1.3fr)_72px_96px_88px_44px_150px]';
 
+interface ShipForm {
+  docId: string;
+  courierId: string;
+  /** Typed name when the courier is "other". */
+  courierName: string;
+  trackingNumber: string;
+  /** Tracking link, typed for "other" couriers. */
+  trackingUrl: string;
+}
+
 const ADMIN_SELECT =
   'bg-[var(--wc-surface)] border border-[var(--wc-line)] rounded text-[var(--text-light)] focus:outline-none focus:border-[var(--copper-main)]';
 
@@ -92,7 +103,10 @@ export default function AdminOrders() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [pickedOrder, setSelectedOrder] = useState<Order | null>(null);
-  const [trackingInputs, setTrackingInputs] = useState<Record<string, string>>({});
+  // WC-Issue-40: "Mark as shipped" form (courier + tracking number), which emails the customer.
+  const [shipForm, setShipForm] = useState<ShipForm | null>(null);
+  const [shipSaving, setShipSaving] = useState(false);
+  const [shipNotes, setShipNotes] = useState<Record<string, string>>({});
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [showUnpaid, setShowUnpaid] = useState(false);
   const [accountEmails, setAccountEmails] = useState<Record<string, string>>({});
@@ -345,8 +359,23 @@ export default function AdminOrders() {
     }
   }, []);
 
+  const openShipForm = useCallback((order: Order & { _docId?: string }) => {
+    setShipForm({
+      docId: order._docId || order.orderId,
+      courierId: order.courierId || '',
+      courierName: order.courierId === OTHER_COURIER ? order.courierName || '' : '',
+      trackingNumber: order.trackingNumber || '',
+      trackingUrl: order.courierId === OTHER_COURIER ? order.trackingUrl || '' : '',
+    });
+  }, []);
+
   const handleStatusChange = useCallback(async (order: Order & { _docId?: string }, newStatus: Order['orderStatus']) => {
     const docId = order._docId || order.orderId;
+    // Shipping needs the courier and tracking number, then emails the customer (WC-Issue-40).
+    if (newStatus === 'shipped' && order.orderStatus !== 'cancelled') {
+      openShipForm(order);
+      return;
+    }
     setActionLoading(docId);
     try {
       await updateOrderStatus(docId, newStatus);
@@ -356,25 +385,43 @@ export default function AdminOrders() {
     } finally {
       setActionLoading(null);
     }
-  }, []);
+  }, [openShipForm]);
 
-  const handleTrackingSubmit = useCallback(async (order: Order & { _docId?: string }) => {
-    const docId = order._docId || order.orderId;
-    const trackingNumber = trackingInputs[docId];
-    if (!trackingNumber?.trim()) return;
-
-    setActionLoading(docId);
+  const handleShipSubmit = useCallback(async () => {
+    if (!shipForm) return;
+    setShipSaving(true);
     try {
-      // Update to shipped status with tracking number
-      await updateOrderStatus(docId, 'shipped', undefined, { trackingNumber: trackingNumber.trim() });
-      setTrackingInputs((prev) => ({ ...prev, [docId]: '' }));
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken();
+      if (!token) throw new Error('Please sign in again.');
+      const res = await fetch('/api/admin/orders/ship', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({
+          orderId: shipForm.docId,
+          courierId: shipForm.courierId,
+          courierName: shipForm.courierName,
+          trackingNumber: shipForm.trackingNumber,
+          trackingUrl: shipForm.courierId === OTHER_COURIER ? shipForm.trackingUrl : '',
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string; emailSent?: boolean; reason?: string };
+      if (!res.ok) throw new Error(data.error || 'Could not mark the order as shipped.');
+      const note = data.emailSent
+        ? 'Shipped. Tracking email sent to the customer (copy to weftoncopper@gmail.com).'
+        : data.reason === 'no-email'
+          ? 'Shipped, but this order has no customer email, so no email was sent.'
+          : data.reason === 'not-configured'
+            ? 'Shipped, but email sending is not set up, so no email was sent.'
+            : 'Shipped, but the email failed. Use "Resend email" to try again.';
+      setShipNotes((prev) => ({ ...prev, [shipForm.docId]: note }));
+      setShipForm(null);
     } catch (err) {
-      console.error('Failed to update tracking number:', err);
-      alert('Failed to save tracking number. Please try again.');
+      console.error('Failed to mark as shipped:', err);
+      alert(err instanceof Error ? err.message : 'Could not mark the order as shipped.');
     } finally {
-      setActionLoading(null);
+      setShipSaving(false);
     }
-  }, [trackingInputs]);
+  }, [shipForm]);
 
   // createdAt is a Firestore Timestamp, not a string ("Invalid Date" before).
   const formatDate = (value: unknown) => {
@@ -677,32 +724,83 @@ export default function AdminOrders() {
                           </div>
                         </div>
 
-                        {/* Tracking number input when status is "shipped" */}
-                        {order.orderStatus === 'shipped' && !order.trackingNumber && (
+                        {/* WC-Issue-40: courier + tracking number; saving marks it shipped and emails the customer */}
+                        {shipForm?.docId === docId ? (
+                          <div className="mt-3 pt-3 border-t border-[var(--border-subtle)] space-y-2">
+                            <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                              <Truck size={14} className="shrink-0" />
+                              Mark as shipped. The customer gets an email with the tracking number and link.
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <select
+                                value={shipForm.courierId}
+                                onChange={(e) => setShipForm({ ...shipForm, courierId: e.target.value })}
+                                aria-label="Courier service"
+                                className={`h-8 px-2 text-xs ${ADMIN_SELECT}`}
+                              >
+                                <option value="">Courier service…</option>
+                                {COURIERS.map((c) => (
+                                  <option key={c.id} value={c.id}>{c.name}</option>
+                                ))}
+                                <option value={OTHER_COURIER}>Other…</option>
+                              </select>
+                              {shipForm.courierId === OTHER_COURIER && (
+                                <input
+                                  type="text"
+                                  placeholder="Courier name"
+                                  value={shipForm.courierName}
+                                  onChange={(e) => setShipForm({ ...shipForm, courierName: e.target.value })}
+                                  className={`h-8 px-3 text-xs placeholder:text-[var(--text-faint)] ${ADMIN_SELECT}`}
+                                />
+                              )}
+                              <input
+                                type="text"
+                                placeholder="Tracking number"
+                                value={shipForm.trackingNumber}
+                                onChange={(e) => setShipForm({ ...shipForm, trackingNumber: e.target.value })}
+                                className={`flex-1 min-w-[10rem] h-8 px-3 text-xs font-mono placeholder:text-[var(--text-faint)] ${ADMIN_SELECT}`}
+                              />
+                            </div>
+                            {shipForm.courierId === OTHER_COURIER && (
+                              <input
+                                type="url"
+                                placeholder="Tracking link (https://…), optional"
+                                value={shipForm.trackingUrl}
+                                onChange={(e) => setShipForm({ ...shipForm, trackingUrl: e.target.value })}
+                                className={`w-full h-8 px-3 text-xs placeholder:text-[var(--text-faint)] ${ADMIN_SELECT}`}
+                              />
+                            )}
+                            <div className="flex items-center gap-2">
+                              <Button
+                                variant="primary"
+                                size="sm"
+                                onClick={handleShipSubmit}
+                                loading={shipSaving}
+                                disabled={
+                                  !shipForm.trackingNumber.trim() ||
+                                  !shipForm.courierId ||
+                                  (shipForm.courierId === OTHER_COURIER && !shipForm.courierName.trim())
+                                }
+                              >
+                                {order.trackingNumber ? 'Save & resend email' : 'Mark shipped & email customer'}
+                              </Button>
+                              <Button variant="ghost" size="sm" onClick={() => setShipForm(null)} disabled={shipSaving}>
+                                Cancel
+                              </Button>
+                            </div>
+                          </div>
+                        ) : order.orderStatus === 'shipped' && !order.trackingNumber ? (
                           <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border-subtle)]">
                             <Truck size={14} className="text-[var(--text-muted)] shrink-0" />
-                            <input
-                              type="text"
-                              placeholder="Enter tracking number"
-                              value={trackingInputs[docId] || ''}
-                              onChange={(e) => setTrackingInputs((prev) => ({ ...prev, [docId]: e.target.value }))}
-                              className={`flex-1 h-8 px-3 text-xs placeholder:text-[var(--text-faint)] ${ADMIN_SELECT}`}
-                            />
-                            <Button
-                              variant="primary"
-                              size="sm"
-                              onClick={() => handleTrackingSubmit(order as Order & { _docId?: string })}
-                              loading={actionLoading === docId}
-                              disabled={!trackingInputs[docId]?.trim()}
-                            >
-                              Save
+                            <span className="text-xs text-[var(--text-muted)]">No tracking number yet.</span>
+                            <Button variant="primary" size="sm" onClick={() => openShipForm(order as Order & { _docId?: string })}>
+                              Add tracking & email customer
                             </Button>
                           </div>
-                        )}
-                        {order.trackingNumber && (
-                          <div className="mt-3 flex items-center gap-2 pt-3 border-t border-[var(--border-subtle)]">
+                        ) : order.trackingNumber ? (
+                          <div className="mt-3 flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--border-subtle)]">
                             <Truck size={14} className="text-emerald-400 shrink-0" />
-                            <span className="text-xs text-[var(--text-muted)]">Tracking:</span>
+                            <span className="text-xs text-[var(--text-muted)]">{order.courierName ? `${order.courierName}:` : 'Tracking:'}</span>
                             <span className="text-xs text-[var(--text-light)] font-mono">{order.trackingNumber}</span>
                             <button
                               onClick={() => {
@@ -713,7 +811,29 @@ export default function AdminOrders() {
                             >
                               <Copy size={12} />
                             </button>
+                            {(() => {
+                              const url = trackingUrlFor(order.courierId, order.trackingNumber || '', order.trackingUrl);
+                              return url ? (
+                                <a href={url} target="_blank" rel="noopener noreferrer" className="p-1 rounded hover:bg-[var(--wc-canvas)] text-[var(--text-muted)]" title="Open tracking page">
+                                  <ExternalLink size={12} />
+                                </a>
+                              ) : null;
+                            })()}
+                            <span className="text-xs text-[var(--text-faint)]">
+                              {order.notifications?.shippedSentAt ? 'Email sent' : 'Email not sent'}
+                            </span>
+                            {order.orderStatus !== 'cancelled' && (
+                              <button
+                                onClick={() => openShipForm(order as Order & { _docId?: string })}
+                                className="text-xs text-[var(--copper-light)] hover:underline"
+                              >
+                                Edit / resend email
+                              </button>
+                            )}
                           </div>
+                        ) : null}
+                        {shipNotes[docId] && shipForm?.docId !== docId && (
+                          <p className="mt-2 text-xs text-[var(--text-muted)]">{shipNotes[docId]}</p>
                         )}
                       </div>
                     );
