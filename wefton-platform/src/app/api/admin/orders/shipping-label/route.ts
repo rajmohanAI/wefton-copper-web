@@ -8,7 +8,7 @@ import type { Order } from '@/types';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-const MAX_LABELS = 40;
+const MAX_LABELS = 150;
 
 /**
  * POST /api/admin/orders/shipping-label with { orderIds } (order document
@@ -34,6 +34,10 @@ export async function POST(request: NextRequest) {
     const missing = snaps.filter((s) => !s.exists).map((s) => s.id);
     if (missing.length) return NextResponse.json({ error: `Order not found: ${missing.join(', ')}` }, { status: 404 });
     const orders = snaps.map((s) => s.data() as Order);
+    const cancelled = orders.filter((o) => o.orderStatus === 'cancelled').map((o) => o.orderId);
+    if (cancelled.length) {
+      return NextResponse.json({ error: `No shipping label for cancelled orders: ${cancelled.join(', ')}` }, { status: 409 });
+    }
     const noAddress = orders.filter((o) => !o.shippingAddress?.line1).map((o) => o.orderId);
     if (noAddress.length) {
       return NextResponse.json({ error: `No shipping address on: ${noAddress.join(', ')}` }, { status: 409 });
