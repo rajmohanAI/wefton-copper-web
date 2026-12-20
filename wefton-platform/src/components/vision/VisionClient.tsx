@@ -99,7 +99,7 @@ export default function VisionClient() {
   const heroInView = useInView(heroRef, { once: true });
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* Hero */}
       <section
         ref={heroRef}

@@ -180,7 +180,7 @@ export default function AdminDashboard() {
   const stats = computeAdminStats(orders, 0, 0);
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)]">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)]">
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">

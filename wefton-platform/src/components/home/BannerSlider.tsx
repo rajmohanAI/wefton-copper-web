@@ -3,8 +3,8 @@
 import { Swiper, SwiperSlide } from 'swiper/react';
 import { Autoplay, Pagination, Navigation } from 'swiper/modules';
 import { useState } from 'react';
-import Image from 'next/image';
-import bannerLoader from '@/lib/bannerLoader';
+import { getImageProps } from 'next/image';
+import bannerLoader, { bannerMobileSrcSet } from '@/lib/bannerLoader';
 
 // Swiper CSS is imported (layered) in src/styles/globals.css
 
@@ -66,21 +66,15 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
         navigation
         loop
         // Banners are 32:9; matching that ratio shows the whole image, uncropped.
-        className="w-full aspect-[32/9]"
+        // Phones get a 4:3 crop instead (WC-Issue-48): at 32:9 the banner was
+        // only ~110px tall there. Arrows are hidden on phones; swipe and the dots
+        // still work.
+        className="banner-slider w-full aspect-[4/3] md:aspect-[32/9]"
       >
         {slides.map((slide, index) => (
           <SwiperSlide key={slide.id}>
             <div className="relative w-full h-full">
-              <Image
-                loader={bannerLoader}
-                src={slide.imageUrl}
-                alt={slide.imageAlt}
-                fill
-                className="object-cover"
-                priority={index === 0}
-                loading={index === 0 ? 'eager' : 'lazy'}
-                sizes="100vw"
-              />
+              <BannerImage slide={slide} index={index} />
               {/* Text overlay: only rendered when a slide has a headline or
                   subheading, so photo-only banners are not darkened. */}
               {(slide.headline || slide.subheading) && (
@@ -100,7 +94,8 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
               )}
               {/* Shop Now: bottom-left, clear of the models, who stand
                   centre / centre-right in every banner (WC-Issue-33).
-                  On phones it sits right of the prev arrow. */}
+                  On phones it sits bottom-right of the 4:3 crop, above the
+                  dots, where every crop shows background (WC-Issue-48). */}
               {slide.ctaText && (
                 <a
                   href={slide.ctaHref}
@@ -111,7 +106,7 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
                         }
                       : undefined
                   }
-                  className={`${index === 0 && !introDone ? 'shop-now-intro ' : ''}absolute left-[14%] bottom-[8%] z-10 inline-flex items-center rounded-sm bg-[#8c4a22] px-2.5 py-1 text-[10px] sm:left-[5%] sm:bottom-[12%] font-semibold uppercase tracking-[0.15em] text-white shadow-lg transition-colors hover:bg-[#7a3d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white sm:px-5 sm:py-2.5 sm:text-sm md:px-8 md:py-3 md:text-base`}
+                  className={`${index === 0 && !introDone ? 'shop-now-intro ' : ''}absolute right-4 bottom-8 z-10 inline-flex min-h-10 items-center rounded-sm bg-[#8c4a22] px-4 py-2 text-xs md:right-auto md:min-h-0 md:left-[5%] md:bottom-[12%] font-semibold uppercase tracking-[0.15em] text-white shadow-lg transition-colors hover:bg-[#7a3d18] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white md:px-8 md:py-3 md:text-base`}
                 >
                   {slide.ctaText}
                 </a>
@@ -121,5 +116,31 @@ export default function BannerSlider({ slides }: BannerSliderProps) {
         ))}
       </Swiper>
     </section>
+  );
+}
+
+/**
+ * One slide's photo: the 32:9 banner from md up, its 4:3 phone crop below
+ * (WC-Issue-48). A <picture> lets the browser download only the one it shows.
+ */
+function BannerImage({ slide, index }: { slide: BannerSlide; index: number }) {
+  const {
+    props: { srcSet: desktopSrcSet, ...rest },
+  } = getImageProps({
+    loader: bannerLoader,
+    src: slide.imageUrl,
+    alt: slide.imageAlt,
+    fill: true,
+    sizes: '100vw',
+    priority: index === 0,
+    loading: index === 0 ? 'eager' : 'lazy',
+  });
+  const mobileSrcSet = bannerMobileSrcSet(slide.imageUrl);
+  return (
+    <picture>
+      {mobileSrcSet && <source media="(max-width: 767px)" srcSet={mobileSrcSet} sizes="100vw" />}
+      <source media="(min-width: 768px)" srcSet={desktopSrcSet} sizes="100vw" />
+      <img {...rest} alt={slide.imageAlt} srcSet={mobileSrcSet ? undefined : desktopSrcSet} className="object-cover" />
+    </picture>
   );
 }

@@ -40,7 +40,7 @@ export default function ProductDetailFallback({ slug }: { slug: string }) {
 
   if (loading) {
     return (
-      <div className="min-h-screen pt-[var(--nav-height)] flex items-center justify-center">
+      <div className="min-h-screen pt-[var(--page-offset)] flex items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-[var(--copper-main)] border-t-transparent animate-spin" />
       </div>
     );
@@ -48,7 +48,7 @@ export default function ProductDetailFallback({ slug }: { slug: string }) {
 
   if (error || !product) {
     return (
-      <div className="min-h-screen pt-[var(--nav-height)] flex items-center justify-center px-6">
+      <div className="min-h-screen pt-[var(--page-offset)] flex items-center justify-center px-6">
         <div className="text-center max-w-md">
           <p className="text-8xl font-light text-[var(--copper-main)] mb-4">404</p>
           <h1 className="text-2xl font-light text-[var(--text-light)] mb-3">Product not found</h1>

@@ -32,7 +32,7 @@ export default function SerialGenClient() {
   }, [refresh]);
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)] p-8">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)] p-8">
       <div className="max-w-3xl mx-auto space-y-8">
         <div>
           <h1 className="text-3xl font-light text-[var(--copper-light)] mb-2 flex items-center gap-2">
