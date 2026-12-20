@@ -58,7 +58,7 @@ export default function WishlistClient() {
 
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* Header */}
       <div className="bg-[var(--bg-darker)] border-b border-[var(--border-subtle)] py-12 px-4 md:px-8">
         <div className="max-w-[1280px] mx-auto">

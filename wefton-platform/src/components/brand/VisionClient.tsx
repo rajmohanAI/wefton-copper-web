@@ -99,7 +99,7 @@ const itemVariants = {
 
 export default function VisionClient() {
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* Hero Section */}
       <section className="relative py-32 px-4 md:px-8 bg-[var(--bg-darker)] overflow-hidden">
         <div

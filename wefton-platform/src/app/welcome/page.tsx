@@ -25,7 +25,7 @@ const PRODUCTS = [
 
 export default function WelcomePage() {
   return (
-    <div className="min-h-screen bg-[#f8f6f3] text-[#1a1a1a] pt-[var(--nav-height)]">
+    <div className="min-h-screen bg-[#f8f6f3] text-[#1a1a1a] pt-[var(--page-offset)]">
       {/* Product Grid */}
       <section className="px-4 py-10">
         <p className="text-xs tracking-[4px] uppercase text-[#B87333] text-center mb-6">

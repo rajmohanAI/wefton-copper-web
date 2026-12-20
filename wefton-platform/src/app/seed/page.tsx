@@ -309,7 +309,7 @@ export default function SeedPage() {
   };
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)] p-8">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)] p-8">
       <div className="max-w-2xl mx-auto">
         <h1 className="text-3xl font-light text-[var(--copper-light)] mb-2">Seed Database</h1>
         <p className="text-sm text-[var(--text-muted)] mb-8">

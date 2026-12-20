@@ -9,7 +9,7 @@
  */
 export default function ProductDetailLoading() {
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* Breadcrumb skeleton */}
       <div className="max-w-[1280px] mx-auto px-4 md:px-8 py-4">
         <div className="flex items-center gap-2">
