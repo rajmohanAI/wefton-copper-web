@@ -256,7 +256,7 @@ export default function CollectionPage({ gender, title, subtitle }: CollectionPa
   };
 
   return (
-    <div className="w-full min-h-screen pt-[var(--nav-height)]">
+    <div className="w-full min-h-screen pt-[var(--page-offset)]">
       {/* Page Header */}
       <Container size="full" className="bg-[var(--bg-darker)] border-b border-[var(--border-subtle)] pt-12 pb-10">
         <motion.h1

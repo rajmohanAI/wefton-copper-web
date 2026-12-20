@@ -113,7 +113,7 @@ export default function AboutClient() {
   const contactInView = useInView(contactRef, { once: true, margin: '-80px' });
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* ─── Hero Section ─── */}
       <section
         ref={heroRef}

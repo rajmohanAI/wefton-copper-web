@@ -460,7 +460,7 @@ export default function AccountClient() {
   // Loading state
   if (loading) {
     return (
-      <div className="min-h-screen pt-[var(--nav-height)] flex items-center justify-center">
+      <div className="min-h-screen pt-[var(--page-offset)] flex items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-[var(--copper-main)] border-t-transparent animate-spin" />
       </div>
     );
@@ -469,7 +469,7 @@ export default function AccountClient() {
   // Unauthenticated state (briefly shown before redirect)
   if (!user) {
     return (
-      <div className="min-h-screen pt-[var(--nav-height)] flex items-center justify-center">
+      <div className="min-h-screen pt-[var(--page-offset)] flex items-center justify-center">
         <div className="text-center">
           <p className="text-[var(--text-muted)] mb-4">Please sign in to view your account</p>
           <Button variant="copper" onClick={() => openModal()}>Sign In</Button>
@@ -479,7 +479,7 @@ export default function AccountClient() {
   }
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)]">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)]">
       <div className="max-w-6xl mx-auto px-6 py-12">
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
           {/* Sidebar */}

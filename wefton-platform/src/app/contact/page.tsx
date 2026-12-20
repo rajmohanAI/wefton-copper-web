@@ -42,7 +42,7 @@ const CHANNELS = [
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)]">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)]">
       <div className="max-w-5xl mx-auto px-4 md:px-8 py-16">
         <h1 className="text-4xl font-light text-[var(--copper-light)] mb-4">Contact Us</h1>
         <p className="text-[var(--text-muted)] mb-12 max-w-2xl">

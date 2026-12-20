@@ -104,8 +104,9 @@ export default function HomePage() {
 
         {/* 1. Banner Slider — full-width hero with promotional slides.
             The homepage header is `fixed` (see Navbar), so pad the hero by its
-            un-scrolled height (48px nav + py-7) to keep the banner below it. */}
-        <section aria-label="Hero banner" className="pt-[calc(48px+4.25rem)]">
+            un-scrolled height (48px nav + py-7) to keep the banner below it.
+            Phones have a slimmer header, 96px (WC-Issue-48). */}
+        <section aria-label="Hero banner" className="pt-24 lg:pt-[calc(48px+4.25rem)]">
           <BannerSlider slides={BANNER_SLIDES} />
         </section>
 
