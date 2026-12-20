@@ -66,6 +66,10 @@
 
     /* Spacing */
     --nav-height: 90px;
+    /* Top padding for page wrappers. Below lg the header is sticky on every
+       page except home, so it already takes its own space; a full
+       --nav-height on top of that left a blank band on phones (WC-Issue-48). */
+    --page-offset: var(--nav-height);
 
     /* Transitions */
     --ease-luxury: cubic-bezier(0.165, 0.84, 0.44, 1);
@@ -291,4 +295,22 @@
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(12px); }
   to { opacity: 1; transform: translateY(0); }
+}
+
+/* WC-Issue-48: phones and small tablets */
+@media (max-width: 1023px) {
+  :root {
+    --page-offset: 0.5rem;
+  }
+}
+
+/* WC-Issue-48: hero banner arrows sit on the model's face on a phone-sized
+   crop; swipe and the dots still change slides. */
+@layer components {
+  @media (max-width: 767px) {
+    .banner-slider .swiper-button-prev,
+    .banner-slider .swiper-button-next {
+      display: none;
+    }
+  }
 }

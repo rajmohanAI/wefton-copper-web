@@ -25,7 +25,7 @@ export default function SearchResultsClient() {
   }, [q]);
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       <div className="bg-[var(--bg-darker)] border-b border-[var(--border-subtle)] py-12 px-4 md:px-8">
         <div className="max-w-[1280px] mx-auto">
           <h1 className="text-3xl font-light text-[var(--copper-light)] flex items-center gap-3">

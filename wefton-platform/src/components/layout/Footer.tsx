@@ -45,10 +45,12 @@ export default function Footer() {
   return (
     <footer className="bg-[var(--bg-darker)] border-t border-[var(--border-subtle)]">
       {/* Main Footer */}
-      <div className="max-w-[1280px] mx-auto px-4 md:px-8 lg:px-8 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-12">
+      <div className="max-w-[1280px] mx-auto px-4 md:px-8 lg:px-8 py-10 md:py-16">
+        {/* Phones: link groups sit two per row, which halves the footer's
+            length (WC-Issue-48). */}
+        <div className="grid grid-cols-2 lg:grid-cols-6 gap-x-6 gap-y-10 md:gap-12">
           {/* Brand Column */}
-          <div className="lg:col-span-2">
+          <div className="col-span-2">
             <Link
               href="/"
               aria-label="Wefton Copper home"
@@ -139,12 +141,12 @@ export default function Footer() {
               <h3 className="text-xs font-semibold tracking-widest uppercase text-[var(--text-light)] mb-4 mt-8 first:mt-0">
                 {title}
               </h3>
-              <ul className="space-y-2.5">
+              <ul className="space-y-1 md:space-y-2.5">
                 {links.map((link) => (
                   <li key={link.label}>
                     <Link
                       href={link.href}
-                      className="text-xs text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+                      className="inline-block py-1.5 md:py-0 text-sm md:text-xs text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
                     >
                       {link.label}
                     </Link>

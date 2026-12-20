@@ -31,7 +31,9 @@ export default function AnnouncementBar({ hidden }: { hidden: boolean }) {
       aria-hidden={hidden || undefined}
       className={cn(
         'overflow-hidden transition-all duration-500',
-        hidden ? 'max-h-0 opacity-0' : '-mt-7 mb-3 max-h-10 opacity-100'
+        // Negative top margin cancels the header's top padding (py-3 on
+        // phones, py-7 from lg; WC-Issue-48) so the bar sits flush at the top.
+        hidden ? 'max-h-0 opacity-0' : '-mt-3 mb-2 lg:-mt-7 lg:mb-3 max-h-10 opacity-100'
       )}
     >
       <div className="relative h-7 bg-[#1f1612] text-[#d68f64]">

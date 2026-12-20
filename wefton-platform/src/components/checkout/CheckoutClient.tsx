@@ -431,7 +431,7 @@ export default function CheckoutClient() {
   const currentStepIndex = STEPS.findIndex((s) => s.id === step);
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)] bg-[var(--bg-dark)]">
+    <div className="min-h-screen pt-[var(--page-offset)] bg-[var(--bg-dark)]">
       <div className="w-full px-6 md:px-10 lg:px-16 py-12">
         <div className="w-full">
         {/* Step Indicator */}

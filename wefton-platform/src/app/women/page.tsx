@@ -25,7 +25,7 @@ export const metadata: Metadata = withCanonical('/women', {
 export default function WomenPage() {
   return (
     <Suspense fallback={
-      <div className="w-full max-w-[1280px] mx-auto min-h-screen pt-[var(--nav-height)]">
+      <div className="w-full max-w-[1280px] mx-auto min-h-screen pt-[var(--page-offset)]">
         {/* Header skeleton matching CollectionPage header dimensions */}
         <div className="w-full bg-[var(--bg-darker)] border-b border-[var(--border-subtle)] pt-12 pb-10 px-4 md:px-8">
           <div className="h-8 w-56 rounded bg-muted animate-pulse" />

@@ -106,6 +106,11 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
   // Touch swipe state
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const touchDeltaRef = useRef(0);
+  // Phone sticky buy bar (WC-Issue-48): shown once the main Add to Cart
+  // button has scrolled out of view, so the buy action is always one tap away.
+  const ctaRef = useRef<HTMLDivElement>(null);
+  const sizeRef = useRef<HTMLDivElement>(null);
+  const [ctaInView, setCtaInView] = useState(true);
 
   const { addItem, openCart } = useCartStore();
   const { toggle, has } = useWishlistStore();
@@ -175,6 +180,23 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
 
   const currentPrice = selectedVariant?.price || product.price;
   const currentInventory = selectedVariant?.inventory ?? product.inventory;
+
+  useEffect(() => {
+    const el = ctaRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([entry]) => setCtaInView(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
+  /** Sticky bar tap: add to cart, or take the shopper to the option still missing. */
+  const handleStickyBuy = () => {
+    if (optionsChosen) {
+      handleAddToCart();
+      return;
+    }
+    sizeRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  };
 
   // GA4: Track view_item event on product detail page mount
   useEffect(() => {
@@ -278,7 +300,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
   const jsonLd = getProductJsonLd(product);
 
   return (
-    <div className="min-h-screen pt-[var(--nav-height)]">
+    <div className="min-h-screen pt-[var(--page-offset)]">
       {/* JSON-LD Structured Data */}
       <script
         type="application/ld+json"
@@ -491,7 +513,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
             )}
 
             {/* Size Selection */}
-            <div>
+            <div ref={sizeRef} className="scroll-mt-24">
               <div className="flex items-center justify-between mb-3">
                 <p className="text-xs tracking-widest uppercase text-[var(--text-muted)]">
                   Size: <span className="text-[var(--text-light)]">{selectedSize || 'Select'}</span>
@@ -510,12 +532,13 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
                       onClick={() => !outOfStock && setSelectedSize(size as string)}
                       disabled={outOfStock}
                       className={cn(
-                        'w-12 h-10 rounded border text-xs font-medium transition-all',
+                        // 44px tall on phones for an easy tap (WC-Issue-48)
+                        'min-w-12 h-11 lg:h-10 px-3 rounded border text-sm lg:text-xs font-medium transition-all',
                         selectedSize === size
                           ? 'bg-[var(--copper-main)] border-[var(--copper-main)] text-white'
                           : outOfStock
-                          ? 'border-white/5 text-[var(--text-faint)] cursor-not-allowed line-through'
-                          : 'border-white/10 text-[var(--text-muted)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)]'
+                          ? 'border-[var(--border-subtle)] text-[var(--text-faint)] cursor-not-allowed line-through opacity-60'
+                          : 'border-[var(--border-copper)] text-[var(--text-light)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)]'
                       )}
                     >
                       {size}
@@ -531,7 +554,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
                 Quantity
               </p>
               <div className="flex items-center gap-3">
-                <div className="flex items-center border border-white/10 rounded">
+                <div className="flex items-center border border-[var(--border-copper)] rounded">
                   <button
                     onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                     className="w-10 h-10 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-light)] transition-colors"
@@ -556,7 +579,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
             </div>
 
             {/* CTA Buttons */}
-            <div className="flex gap-3">
+            <div ref={ctaRef} className="flex gap-3">
               <Button
                 variant="copper"
                 size="lg"
@@ -587,7 +610,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
                   'w-12 h-12 rounded border flex items-center justify-center transition-all flex-shrink-0',
                   isWishlisted
                     ? 'bg-red-500/10 border-red-500/30 text-red-400'
-                    : 'border-white/10 text-[var(--text-muted)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)]'
+                    : 'border-[var(--border-copper)] text-[var(--text-muted)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)]'
                 )}
                 aria-label={isWishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
               >
@@ -596,7 +619,7 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
 
               <button
                 onClick={handleShare}
-                className="w-12 h-12 rounded border border-white/10 flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)] transition-all flex-shrink-0"
+                className="w-12 h-12 rounded border border-[var(--border-copper)] flex items-center justify-center text-[var(--text-muted)] hover:border-[var(--copper-main)] hover:text-[var(--copper-light)] transition-all flex-shrink-0"
                 aria-label="Share product"
               >
                 <Share2 size={18} />
@@ -683,6 +706,34 @@ export default function ProductDetailClient({ product, similar }: ProductDetailC
         {/* Similar Products — hidden if fewer than 2 */}
         <SimilarProducts products={similar} />
       </div>
+
+      {/* Phone sticky buy bar (WC-Issue-48). Leaves room on the right for the
+          Wheez chat button, which sits above it. */}
+      {!ctaInView && currentInventory > 0 && (
+        <div className="fixed inset-x-0 bottom-0 z-30 lg:hidden border-t border-[var(--glass-border)] glass pb-[env(safe-area-inset-bottom)]">
+          <div className="flex items-center gap-3 py-2.5 pl-4 pr-20">
+            <div className="min-w-0 flex-shrink-0">
+              <p className="text-base font-semibold text-[var(--copper-light)] leading-tight">{formatPrice(currentPrice)}</p>
+              <p className="text-[0.6875rem] text-[var(--text-muted)] leading-tight">
+                {selectedSize ? `Size ${selectedSize}` : 'Free delivery'}
+              </p>
+            </div>
+            <Button variant="copper" size="md" fullWidth onClick={handleStickyBuy} loading={adding}>
+              {added ? (
+                <>
+                  <Check size={16} /> Added
+                </>
+              ) : missingOption ? (
+                `Select ${missingOption}`
+              ) : (
+                <>
+                  <ShoppingBag size={16} /> Add to Cart
+                </>
+              )}
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Virtual Try-On (lazy) */}
       {TRYON_ENABLED && tryOnOpen && (
