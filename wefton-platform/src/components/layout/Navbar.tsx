@@ -25,6 +25,9 @@ import ThemeSwitcher from './ThemeSwitcher';
 import AnnouncementBar from './AnnouncementBar';
 import { AdminMenuDesktop, AdminMenuMobile } from './AdminMenu';
 
+/** Header icon: a 40px tap area on phones, bare icon from lg up (WC-Issue-48). */
+const NAV_ICON = 'inline-flex items-center justify-center w-10 h-10 lg:w-auto lg:h-auto';
+
 /**
  * NavbarActionsSkeleton — rendered before hydration completes
  * to reserve space for the action icons (search, wishlist, user, cart, menu).
@@ -32,15 +35,13 @@ import { AdminMenuDesktop, AdminMenuMobile } from './AdminMenu';
  */
 function NavbarActionsSkeleton() {
   return (
-    <div className="flex items-center gap-4" aria-hidden="true">
-      {/* Search */}
-      <div className="w-[18px] h-[18px] rounded bg-muted/30 animate-pulse" />
-      {/* Wishlist */}
-      <div className="w-[18px] h-[18px] rounded bg-muted/30 animate-pulse" />
-      {/* User */}
-      <div className="w-[18px] h-[18px] rounded bg-muted/30 animate-pulse" />
-      {/* Cart */}
-      <div className="w-[18px] h-[18px] rounded bg-muted/30 animate-pulse" />
+    <div className="flex items-center gap-0.5 lg:gap-4" aria-hidden="true">
+      {/* Search, wishlist, user, cart, menu (menu is phones only) */}
+      {[0, 1, 2, 3, 4].map((i) => (
+        <div key={i} className={cn(NAV_ICON, i === 4 && 'lg:hidden')}>
+          <div className="w-[18px] h-[18px] rounded bg-muted/30 animate-pulse" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -136,7 +137,8 @@ export default function Navbar() {
         className={cn(
           'top-0 left-0 right-0 z-50 transition-all duration-500',
           pathname === '/' ? 'fixed' : 'sticky -mb-[1px]',
-          scrolled ? 'py-5' : 'py-7'
+          // Slimmer on phones so more of the page shows above the fold (WC-Issue-48).
+          scrolled ? 'py-2 lg:py-5' : 'py-3 lg:py-7'
         )}
       >
         {/* Header backdrop lives on its own layer: a backdrop-filter on the
@@ -252,14 +254,14 @@ export default function Navbar() {
           </ul>
 
           {/* Actions */}
-          <div className="flex items-center gap-4">
+          <div className="flex items-center gap-0.5 lg:gap-4">
             {!mounted ? (
               <NavbarActionsSkeleton />
             ) : (
               <>
             <button
               onClick={openSearch}
-              className="text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+              className={cn(NAV_ICON, "text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
               aria-label="Search"
             >
               <Search size={18} />
@@ -267,12 +269,12 @@ export default function Navbar() {
 
             <Link
               href="/wishlist"
-              className="relative text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+              className={cn(NAV_ICON, "relative text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
               aria-label="Wishlist"
             >
               <Heart size={18} />
               {wishlistCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-[var(--copper-main)] text-white text-[0.5625rem] flex items-center justify-center font-bold">
+                <span className="absolute top-0.5 right-0.5 lg:-top-1.5 lg:-right-1.5 h-4 w-4 rounded-full bg-[var(--copper-main)] text-white text-[0.5625rem] flex items-center justify-center font-bold">
                   {wishlistCount}
                 </span>
               )}
@@ -281,7 +283,7 @@ export default function Navbar() {
             {user ? (
               <Link
                 href="/account"
-                className="text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+                className={cn(NAV_ICON, "text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
                 aria-label="Account"
               >
                 <User size={18} />
@@ -289,7 +291,7 @@ export default function Navbar() {
             ) : (
               <button
                 onClick={openModal}
-                className="text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+                className={cn(NAV_ICON, "text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
                 aria-label="Sign in"
               >
                 <User size={18} />
@@ -298,7 +300,7 @@ export default function Navbar() {
 
             <button
               onClick={() => useCartStore.getState().openCart()}
-              className="relative text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+              className={cn(NAV_ICON, "relative text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
               aria-label={cartCount > 0 ? `Cart, ${cartCount} items` : 'Cart'}
             >
               <ShoppingBag size={18} />
@@ -308,19 +310,21 @@ export default function Navbar() {
                   initial={{ scale: 0 }}
                   animate={{ scale: 1 }}
                   aria-hidden="true"
-                  className="absolute -top-1.5 -right-1.5 h-4 w-4 rounded-full bg-[var(--copper-main)] text-white text-[0.5625rem] flex items-center justify-center font-bold"
+                  className="absolute top-0.5 right-0.5 lg:-top-1.5 lg:-right-1.5 h-4 w-4 rounded-full bg-[var(--copper-main)] text-white text-[0.5625rem] flex items-center justify-center font-bold"
                 >
                   {cartCount}
                 </motion.span>
               )}
             </button>
 
-            {/* Theme Switcher */}
-            <ThemeSwitcher />
+            {/* Theme Switcher: in the header on desktop, in the menu on phones */}
+            <div className="hidden lg:flex">
+              <ThemeSwitcher />
+            </div>
 
             {/* Mobile menu toggle */}
             <button
-              className="lg:hidden text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors"
+              className={cn(NAV_ICON, "lg:hidden text-[var(--text-muted)] hover:text-[var(--copper-light)] transition-colors")}
               onClick={() => setMobileOpen((v) => !v)}
               aria-label="Menu"
             >
@@ -372,6 +376,10 @@ export default function Navbar() {
                 </div>
               ))}
               {isAdmin && <AdminMenuMobile />}
+              <div className="flex items-center justify-between py-3 text-sm tracking-widest uppercase text-[var(--text-light)]">
+                Theme
+                <ThemeSwitcher />
+              </div>
             </nav>
           </motion.div>
         )}

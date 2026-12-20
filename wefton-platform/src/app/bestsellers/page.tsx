@@ -24,7 +24,7 @@ export const metadata: Metadata = withCanonical('/bestsellers', {
 export default function BestsellersPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen pt-[var(--nav-height)] p-6">
+      <div className="min-h-screen pt-[var(--page-offset)] p-6">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-20">
           {Array.from({ length: 8 }).map((_, i) => <ProductCardSkeleton key={i} />)}
         </div>

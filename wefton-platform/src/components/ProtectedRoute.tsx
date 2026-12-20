@@ -44,7 +44,7 @@ export default function ProtectedRoute({ children, requireAdmin = false }: Prote
   // Show loading spinner while auth state is being determined
   if (loading) {
     return (
-      <div className="min-h-screen pt-[var(--nav-height)] flex items-center justify-center">
+      <div className="min-h-screen pt-[var(--page-offset)] flex items-center justify-center">
         <div className="h-8 w-8 rounded-full border-2 border-[var(--copper-main)] border-t-transparent animate-spin" />
       </div>
     );
