@@ -7,11 +7,11 @@ import { withCanonical } from '@/lib/seo';
 export const metadata: Metadata = withCanonical('/men', {
   title: "Men's Collection",
   description:
-    "Shop Wefton Copper Men's Collection — Premium Tees, Polos, Oversized, Active Wear, Hoodies, and more. Crafted from premium fabrics.",
+    "Shop Wefton Copper Men's Collection — Premium Tees, Polos, Oversized, Active Wear, Hoodies, Sweatshirts and more. Crafted from premium fabrics.",
   openGraph: {
     title: "Men's Collection | Wefton Copper",
     description:
-      "Shop Wefton Copper Men's Collection — Premium Tees, Polos, Oversized, Active Wear, Hoodies, and more.",
+      "Shop Wefton Copper Men's Collection — Premium Tees, Polos, Oversized, Active Wear, Hoodies, Sweatshirts and more.",
     images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: "Wefton Copper Men's Collection" }],
   },
   twitter: {

@@ -25,7 +25,7 @@ vi.mock('@/lib/firebase', () => ({
   getFirebaseDb: vi.fn(() => 'mock-db'),
 }));
 
-import { getDocs, getDoc } from 'firebase/firestore';
+import { getDocs, getDoc, where } from 'firebase/firestore';
 import {
   getProductBySlug,
   getProductById,
@@ -199,6 +199,14 @@ describe('productService', () => {
 
       expect(result.products).toHaveLength(2);
       expect(result.products[0].productId).toBe('prod-1');
+    });
+
+    it('includes unisex products in each gender collection', async () => {
+      mockGetDocs.mockResolvedValueOnce({ empty: true, docs: [] } as any);
+
+      await getProductsByGender('women');
+
+      expect(where).toHaveBeenCalledWith('gender', 'in', ['women', 'unisex']);
     });
 
     it('should apply price range filter client-side', async () => {

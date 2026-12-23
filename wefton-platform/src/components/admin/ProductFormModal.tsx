@@ -220,6 +220,10 @@ export default function ProductFormModal({
   const otherTotal = otherVariants.reduce((s, v) => s + (Number(v.inventory) || 0), 0);
   const hasVariants = hasGrid || otherVariants.length > 0;
   const unknownColors = selectedColors.filter((c) => !findColor(colors, c));
+  /** Colour-list entries this product doesn't use yet, offered in the picker. */
+  const availableColors = colors.filter(
+    (c) => !selectedColors.some((s) => s.toLowerCase() === c.name.toLowerCase())
+  );
 
   const toggleColor = (name: string) => {
     setSelectedColors((prev) =>
@@ -704,32 +708,54 @@ export default function ProductFormModal({
 
               <div className="space-y-2">
                 <p className={LABEL}>Colours</p>
-                <div className="flex flex-wrap gap-2">
-                  {[...colors.map((c) => c.name), ...unknownColors].map((name) => {
-                    const master = findColor(colors, name);
-                    const active = selectedColors.some((c) => c.toLowerCase() === name.toLowerCase());
-                    return (
-                      <button
-                        key={name}
-                        type="button"
-                        onClick={() => toggleColor(name)}
-                        className={cn(
-                          'flex items-center gap-2 h-9 px-3 rounded-full border text-xs transition-colors',
-                          active
-                            ? 'border-[var(--copper-main)] bg-[var(--copper-glow)] text-[var(--text-light)]'
-                            : 'border-[var(--wc-line)] text-[var(--text-muted)] hover:border-[var(--copper-main)]'
-                        )}
-                      >
+                {/* Only this product's colours show as chips, each with a remove
+                    button. The rest of the colour list stays in the picker below,
+                    so colours made for other products don't look attached. */}
+                {selectedColors.length > 0 ? (
+                  <div className="flex flex-wrap gap-2">
+                    {selectedColors.map((name) => {
+                      const master = findColor(colors, name);
+                      return (
                         <span
-                          className="w-3.5 h-3.5 rounded-full border border-black/20"
-                          style={{ backgroundColor: master?.hex ?? 'transparent' }}
-                        />
-                        {name}
-                        <span className="font-mono text-[10px] text-[var(--text-faint)]">{master ? master.code : 'not in list'}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                          key={name}
+                          className="flex items-center gap-2 h-9 pl-3 pr-1 rounded-full border text-xs border-[var(--copper-main)] bg-[var(--copper-glow)] text-[var(--text-light)]"
+                        >
+                          <span
+                            className="w-3.5 h-3.5 rounded-full border border-black/20"
+                            style={{ backgroundColor: master?.hex ?? 'transparent' }}
+                          />
+                          {master?.name ?? name}
+                          <span className="font-mono text-[10px] text-[var(--text-faint)]">{master ? master.code : 'not in list'}</span>
+                          <button
+                            type="button"
+                            onClick={() => toggleColor(name)}
+                            aria-label={`Remove ${master?.name ?? name}`}
+                            className="flex items-center justify-center w-7 h-7 rounded-full text-[var(--text-muted)] hover:text-[var(--text-light)] hover:bg-black/10"
+                          >
+                            <X size={14} />
+                          </button>
+                        </span>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-faint)]">No colours picked yet. Choose one from the list or add a new colour.</p>
+                )}
+                {availableColors.length > 0 && (
+                  <select
+                    value=""
+                    onChange={(e) => e.target.value && toggleColor(e.target.value)}
+                    aria-label="Add a colour from the colour list"
+                    className={cn('h-9 text-xs px-3 w-64', ADMIN_FIELD)}
+                  >
+                    <option value="">Add a colour from the list…</option>
+                    {availableColors.map((c) => (
+                      <option key={c.code} value={c.name}>
+                        {c.name} ({c.code})
+                      </option>
+                    ))}
+                  </select>
+                )}
                 {unknownColors.length > 0 && (
                   <div className="flex flex-wrap items-center gap-2 text-xs text-amber-700 dark:text-amber-300">
                     <span>Not in the colour list yet:</span>
