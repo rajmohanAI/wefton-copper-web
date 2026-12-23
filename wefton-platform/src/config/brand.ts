@@ -40,6 +40,7 @@ export const MEN_CATEGORIES = [
   { id: 'casual-shirts', name: 'Casual Shirts', slug: 'casual-shirts', thumbnail: '' },
   { id: 'co-ords', name: 'Co-Ords', slug: 'co-ords', thumbnail: '' },
   { id: 'hoodies', name: 'Hoodies', slug: 'hoodies', thumbnail: '' },
+  { id: 'sweatshirts', name: 'Sweatshirts', slug: 'sweatshirts', thumbnail: '' },
   { id: 'sun-jackets', name: 'Sun-Jackets', slug: 'sun-jackets', thumbnail: '' },
   { id: 'shaper-vest', name: 'Shaper Vest', slug: 'shaper-vest', thumbnail: '' },
 ] as const;

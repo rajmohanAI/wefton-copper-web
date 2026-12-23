@@ -113,7 +113,8 @@ export async function getProductsByGender(
   cursor?: QueryDocumentSnapshot<DocumentData>
 ): Promise<{ products: Product[]; lastDoc: QueryDocumentSnapshot<DocumentData> | null }> {
   const db = requireDb();
-  const constraints: QueryConstraint[] = [where('gender', '==', gender)];
+  // Unisex products belong in both the men's and the women's collection.
+  const constraints: QueryConstraint[] = [where('gender', 'in', [gender, 'unisex'])];
 
   if (filters.category?.length) {
     constraints.push(where('category', 'in', filters.category));

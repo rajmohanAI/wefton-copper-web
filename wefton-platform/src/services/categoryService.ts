@@ -75,7 +75,8 @@ export async function getCategoriesFromProducts(
   if (!db) return [];
 
   try {
-    const q = query(collection(db, PRODUCTS_COL), where('gender', '==', gender));
+    // Unisex products count for both genders, so their categories show in both menus.
+    const q = query(collection(db, PRODUCTS_COL), where('gender', 'in', [gender, 'unisex']));
     const snap = await getDocs(q);
     if (snap.empty) return [];
 
